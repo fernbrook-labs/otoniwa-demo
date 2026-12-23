@@ -1,5 +1,4 @@
-import { type ReactNode, useState } from 'react';
-import type { Reservation } from '../../shared/api.ts';
+import { useState } from 'react';
 import {
   CANCEL_REASON_LENGTH,
   checkCancellable,
@@ -14,7 +13,7 @@ import detailStyles from '../styles/details.module.css';
 import styles from './CancelReservation.module.css';
 import { TextField } from './Field.tsx';
 import { OperationForm } from './OperationForm.tsx';
-import { TimeRangeText } from './TimeRangeText.tsx';
+import { ReservationTarget } from './ReservationTarget.tsx';
 
 /** 予約のキャンセル。理由を入力し、対象の予約を確かめて確定する。 */
 export function CancelReservation(props: ReservationActionProps) {
@@ -57,7 +56,7 @@ export function CancelReservation(props: ReservationActionProps) {
       fields={(serverErrors, onEdit) => (
         <>
           <div tabIndex={-1} className={styles.target}>
-            <Target reservation={current} />
+            <ReservationTarget reservation={current} />
           </div>
           <TextField
             label={`キャンセルの理由（必須・${CANCEL_REASON_LENGTH}文字まで）`}
@@ -73,36 +72,11 @@ export function CancelReservation(props: ReservationActionProps) {
       )}
     >
       {(confirmed) => (
-        <Target reservation={current}>
+        <ReservationTarget reservation={current}>
           <dt>理由</dt>
           <dd className={detailStyles.multiline}>{confirmed}</dd>
-        </Target>
+        </ReservationTarget>
       )}
     </OperationForm>
-  );
-}
-
-interface TargetProps {
-  reservation: Reservation;
-  /** 続けて並べる項目 */
-  children?: ReactNode;
-}
-
-/** どの予約かが分かる項目。 */
-function Target({ reservation, children }: TargetProps) {
-  return (
-    <dl className={detailStyles.details}>
-      <dt>予約番号</dt>
-      <dd>{reservation.number}</dd>
-      <dt>利用日時</dt>
-      <dd>
-        <TimeRangeText {...reservation} />
-      </dd>
-      <dt>部屋</dt>
-      <dd>{reservation.room}室</dd>
-      <dt>団体名</dt>
-      <dd>{reservation.groupName}</dd>
-      {children}
-    </dl>
   );
 }

@@ -55,6 +55,7 @@ describe('予約のキャンセル', () => {
     expect(await readDetail(app, NUMBER)).toEqual({
       reservation,
       events: [...events, { id: expect.any(Number), type: 'cancelled', occurredAt: NOW }],
+      unsettled: null,
     });
 
     const ledger = (await app.inject('/api/ledger?date=2027-01-16')).json<LedgerResponse>();

@@ -9,6 +9,19 @@
   font-weight: 700;
 }
 
+/* 入室にできない理由と、先に精算する予約を開くボタン */
+.guide {
+  margin-top: calc(3 * var(--space));
+  /* 長い英数字の団体名も、途中で折り返して全部見せる */
+  overflow-wrap: anywhere;
+  /* 最後の行に、1文字だけが残らないようにする */
+  text-wrap: pretty;
+}
+
+.guide > button {
+  margin-top: 12px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -56,6 +56,48 @@
   font-size: var(--note);
 }
 
+.choices {
+  /* <fieldset> の既定では、中身より狭くならない */
+  min-width: 0;
+  margin: calc(3 * var(--space)) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices > legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.choices > .error {
+  margin-top: 4px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin-top: var(--space);
+  padding-inline: calc(2 * var(--space));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: var(--text-large);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.choice:has(:checked) {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+
+.choice > input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink);
+}
+
 /* 横に3つ並べた欄。理由は、並びの下に全幅で出す */
 .row {
   display: grid;

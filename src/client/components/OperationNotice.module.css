@@ -10,6 +10,8 @@
 
 .notice > p {
   font-weight: 700;
+  /* 長い英数字の団体名が入ることがある */
+  overflow-wrap: anywhere;
 }
 
 /* なるべく、文の終わりで折り返す */

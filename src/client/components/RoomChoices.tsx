@@ -1,9 +1,9 @@
-import { useId } from 'react';
 import type { AvailabilityResponse } from '../../shared/api.ts';
 import type { BookingConditions } from '../../shared/booking.ts';
 import { addMinutes, formatTimeRange } from '../../shared/datetime.ts';
 import { formatPrice, type RoomId, roomOf } from '../../shared/rooms.ts';
 import type { ApiResult } from '../api.ts';
+import { Choice, ChoiceField } from './Field.tsx';
 import { LoadNotice } from './LoadNotice.tsx';
 import styles from './RoomChoices.module.css';
 
@@ -23,16 +23,9 @@ interface RoomChoicesProps {
 export function RoomChoices(props: RoomChoicesProps) {
   const { conditions, search, selected, lost, error, onSelect } = props;
   const rooms = search.data?.rooms;
-  const errorId = useId();
-  // 調べている間は、選んだ部屋が候補に残るか分からないので、理由も出さない
-  const shownError = rooms && error;
   return (
-    <fieldset
-      className={styles.rooms}
-      tabIndex={-1}
-      aria-describedby={shownError ? errorId : undefined}
-    >
-      <legend>部屋</legend>
+    // 調べている間は、選んだ部屋が候補に残るか分からないので、理由も出さない
+    <ChoiceField label="部屋" error={rooms && error}>
       {search.failed && (
         <LoadNotice
           failed
@@ -76,25 +69,18 @@ export function RoomChoices(props: RoomChoicesProps) {
         </>
       )}
       {rooms?.map(({ room, price }) => (
-        <label key={room} className={styles.choice}>
-          <input
-            type="radio"
-            name="room"
-            value={room}
-            checked={room === selected}
-            onChange={() => onSelect(room)}
-          />
-          <span className={styles.name}>{room}室</span>
-          <span className={styles.capacity}>定員{roomOf(room).capacity}名</span>
+        <Choice
+          key={room}
+          name="room"
+          value={room}
+          checked={room === selected}
+          onSelect={() => onSelect(room)}
+        >
+          {room}室<span className={styles.capacity}>定員{roomOf(room).capacity}名</span>
           <span className={styles.price}>{formatPrice(price)}</span>
-        </label>
+        </Choice>
       ))}
-      {shownError && (
-        <p id={errorId} className={styles.error}>
-          {shownError}
-        </p>
-      )}
-    </fieldset>
+    </ChoiceField>
   );
 }
 

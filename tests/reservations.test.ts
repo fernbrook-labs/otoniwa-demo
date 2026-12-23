@@ -64,6 +64,7 @@ describe('予約の詳細の取得', () => {
         { type: 'checked_in', occurredAt: '2027-01-16T10:00:00+09:00' },
         { type: 'settled', occurredAt: '2027-01-16T11:30:00+09:00' },
       ].map((event) => ({ ...event, id: expect.any(Number) })),
+      unsettled: null,
     });
   });
 

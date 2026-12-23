@@ -1,14 +1,16 @@
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
-import type {
-  AvailabilityResponse,
-  ClockResponse,
-  LedgerResponse,
-  OperationResponse,
-  Reservation,
-  ReservationDetailResponse,
-  ReservationResponse,
-  ReservationSearchResponse,
+import {
+  type AvailabilityResponse,
+  type ClockResponse,
+  type LedgerResponse,
+  type OperationResponse,
+  PAYMENT_METHODS,
+  type PaymentMethod,
+  type Reservation,
+  type ReservationDetailResponse,
+  type ReservationResponse,
+  type ReservationSearchResponse,
 } from '../shared/api.ts';
 import {
   type BookingConditions,
@@ -18,7 +20,9 @@ import {
 } from '../shared/booking.ts';
 import { checkCancellable, parseCancelReason } from '../shared/cancellation.ts';
 import { checkChangeable } from '../shared/changes.ts';
+import { checkCheckInable } from '../shared/check-in.ts';
 import { DATE_FORMAT_ERROR, isDate } from '../shared/datetime.ts';
+import { checkSettleable, PAYMENT_METHOD_ERROR } from '../shared/payment.ts';
 import { SCREENS } from '../shared/screens.ts';
 import { checkSearchConditions, type SearchConditions } from '../shared/search.ts';
 import { trimText } from '../shared/text.ts';
@@ -31,11 +35,14 @@ import { findResponse, runOnce } from './operations.ts';
 import {
   cancelReservation,
   changeReservation,
+  checkInReservation,
   createReservation,
+  findUnsettled,
   parseNumber,
   readForUpdate,
   readReservationDetail,
   searchReservations,
+  settleReservation,
 } from './reservations.ts';
 
 interface AppOptions {
@@ -94,6 +101,20 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
   app.post<ByNumber>('/api/reservations/:number/cancel', (request) =>
     updateReservation(request, checkCancellable, (reservation, now) =>
       cancelReservation(db, reservation, readCancelReason(request.body), now),
+    ),
+  );
+
+  app.post<ByNumber>('/api/reservations/:number/check-in', (request) =>
+    updateReservation(
+      request,
+      (reservation, now) => checkCheckInable(reservation, now, findUnsettled(db, reservation.room)),
+      (reservation, now) => checkInReservation(db, reservation, now),
+    ),
+  );
+
+  app.post<ByNumber>('/api/reservations/:number/settle', (request) =>
+    updateReservation(request, checkSettleable, (reservation, now) =>
+      settleReservation(db, reservation, readPaymentMethod(request.body), now),
     ),
   );
 
@@ -224,6 +245,13 @@ function readCancelReason(body: unknown): string {
   const { reason, error } = parseCancelReason(typeof text === 'string' ? text : '');
   if (error !== null) throw invalidInput({ reason: error });
   return reason;
+}
+
+function readPaymentMethod(body: unknown): PaymentMethod {
+  const { paymentMethod } = readObject(body);
+  const method = PAYMENT_METHODS.find((value) => value === paymentMethod);
+  if (!method) throw invalidInput({ paymentMethod: PAYMENT_METHOD_ERROR });
+  return method;
 }
 
 /** 予約を探す条件。省いた項目は、空文字と同じに扱う。 */

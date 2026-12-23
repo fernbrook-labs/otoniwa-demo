@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 import styles from './Field.module.css';
 
 /** 入力の部品に、そのまま付ける属性。 */
@@ -92,5 +92,55 @@ export function SelectField({ label, error, value, onChange, children }: SelectF
         </select>
       )}
     </Field>
+  );
+}
+
+interface ChoiceFieldProps {
+  label: string;
+  /** 選んでいないことを知らせる文など。正しければ undefined */
+  error: string | undefined;
+  /** 結果を待つ間など、選び直せなくするか */
+  disabled?: boolean;
+  ref?: Ref<HTMLFieldSetElement>;
+  children: ReactNode;
+}
+
+/** 並んだ中から1つ選ぶ欄。選択肢には Choice を並べる。 */
+export function ChoiceField({ label, error, disabled, ref, children }: ChoiceFieldProps) {
+  const errorId = useId();
+  return (
+    <fieldset
+      ref={ref}
+      className={styles.choices}
+      tabIndex={-1}
+      disabled={disabled}
+      aria-describedby={error && errorId}
+    >
+      <legend>{label}</legend>
+      {children}
+      {error && (
+        <p id={errorId} className={styles.error}>
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+interface ChoiceProps {
+  /** 同じ欄の選択肢には、同じ名前を付ける */
+  name: string;
+  value: string;
+  checked: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}
+
+export function Choice({ name, value, checked, onSelect, children }: ChoiceProps) {
+  return (
+    <label className={styles.choice}>
+      <input type="radio" name={name} value={value} checked={checked} onChange={onSelect} />
+      {children}
+    </label>
   );
 }

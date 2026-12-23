@@ -2,7 +2,7 @@ import { type ComponentProps, type MouseEvent, useSyncExternalStore } from 'reac
 import type { RoomId } from '../shared/rooms.ts';
 
 /** 予約の詳細から始める操作。 */
-export type ReservationAction = 'change' | 'cancel';
+export type ReservationAction = 'change' | 'cancel' | 'check-in' | 'settle';
 
 /** 画面の上に開くパネル。 */
 export type PanelState =

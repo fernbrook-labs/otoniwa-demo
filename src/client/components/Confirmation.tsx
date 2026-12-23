@@ -31,28 +31,30 @@ export function Confirmation({ lead, label, operation, onSubmit, children }: Con
       <p ref={leadRef} tabIndex={-1} className={styles.lead}>
         {lead}
       </p>
-      {children}
-      <OperationNotice operation={operation} onRefetch={goBackInPanel} />
-      <div className={`${styles.actions} ${guardStyles.guarded}`}>
-        <button
-          type="button"
-          className={buttonStyles.outline}
-          disabled={pending !== null}
-          onClick={goBackInPanel}
-        >
-          戻る
-        </button>
-        {/* disabled では、待っている間にフォーカスを失う */}
-        <button
-          type="button"
-          className={buttonStyles.primary}
-          aria-disabled={isDisabled}
-          onClick={() => {
-            if (!isDisabled) onSubmit();
-          }}
-        >
-          {pending === 'submit' ? '確定しています…' : label}
-        </button>
+      <div className={guardStyles.guarded}>
+        {children}
+        <OperationNotice operation={operation} onRefetch={goBackInPanel} />
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={buttonStyles.outline}
+            disabled={pending !== null}
+            onClick={goBackInPanel}
+          >
+            戻る
+          </button>
+          {/* disabled では、待っている間にフォーカスを失う */}
+          <button
+            type="button"
+            className={buttonStyles.primary}
+            aria-disabled={isDisabled}
+            onClick={() => {
+              if (!isDisabled) onSubmit();
+            }}
+          >
+            {pending === 'submit' ? '確定しています…' : label}
+          </button>
+        </div>
       </div>
     </>
   );

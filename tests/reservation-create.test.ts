@@ -69,6 +69,7 @@ describe('予約の登録', () => {
     expect(await readDetail('R0008')).toEqual({
       reservation,
       events: [{ id: expect.any(Number), type: 'created', occurredAt: NOW }],
+      unsettled: null,
     });
     const query = 'date=2027-01-16&startTime=13:00&durationMinutes=90&people=6';
     const { rooms } = (await app.inject(`/api/availability?${query}`)).json<AvailabilityResponse>();

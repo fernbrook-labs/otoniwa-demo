@@ -103,6 +103,8 @@ describe('予約の変更', () => {
           },
         },
       ],
+      // B室の利用中の予約
+      unsettled: expect.objectContaining({ number: 'R0004' }),
     });
     expect(await searchRooms('startTime=15:30&durationMinutes=120&people=3')).toBe('AC');
   });

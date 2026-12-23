@@ -4,7 +4,8 @@ import type { RoomId } from './rooms.ts';
 
 export const RESERVATION_STATUSES = ['reserved', 'in_use', 'settled', 'cancelled'] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
-export type PaymentMethod = 'cash' | 'card';
+export const PAYMENT_METHODS = ['cash', 'card'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export interface Reservation {
   /** 「R0001」の形の予約番号 */
@@ -91,6 +92,8 @@ export interface ReservationDetailResponse {
   reservation: Reservation;
   /** 日時の順。同じ日時なら、記録した順 */
   events: ReservationEvent[];
+  /** 同じ部屋で利用中のまま、精算が済んでいない予約。予約済のときだけ調べ、なければ null */
+  unsettled: Reservation | null;
 }
 
 /** 条件に合う空室。 */
@@ -121,6 +124,8 @@ export interface ExpectedVersion {
  * POST /api/reservations 要求は ReservationInput
  * POST /api/reservations/{予約番号}/change 要求は ReservationInput と ExpectedVersion
  * POST /api/reservations/{予約番号}/cancel 要求は、理由の reason と ExpectedVersion
+ * POST /api/reservations/{予約番号}/check-in 要求は ExpectedVersion
+ * POST /api/reservations/{予約番号}/settle 要求は、支払方法の paymentMethod と ExpectedVersion
  */
 export interface ReservationResponse {
   reservation: Reservation;

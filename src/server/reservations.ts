@@ -1,6 +1,12 @@
-import type { Reservation, ReservationDetailResponse, ReservationEvent } from '../shared/api.ts';
+import type {
+  PaymentMethod,
+  Reservation,
+  ReservationDetailResponse,
+  ReservationEvent,
+} from '../shared/api.ts';
 import type { ReservationInput } from '../shared/booking.ts';
 import { contentOf, hasChanges, NO_CHANGES_ERROR, toContent } from '../shared/changes.ts';
+import type { RoomId } from '../shared/rooms.ts';
 import type { SearchConditions } from '../shared/search.ts';
 import type { Database } from './database.ts';
 import { ApiError, conflict, reservationNotFound } from './errors.ts';
@@ -62,7 +68,7 @@ export function searchReservations(db: Database, conditions: SearchConditions): 
     .map(toReservation);
 }
 
-/** 予約の内容と操作履歴。同じ時点のものを読む。 */
+/** 予約の内容、操作履歴、入室の前に精算が要る予約。同じ時点のものを読む。 */
 export function readReservationDetail(db: Database, number: string): ReservationDetailResponse {
   return db.transaction(() => {
     const row = findRow(db, number);
@@ -77,8 +83,23 @@ export function readReservationDetail(db: Database, number: string): Reservation
         ...event,
         ...(changes && { changes: JSON.parse(changes) }),
       }));
-    return { reservation: toReservation(row), events };
+    const reservation = toReservation(row);
+    const isReserved = reservation.status === 'reserved';
+    return { reservation, events, unsettled: isReserved ? findUnsettled(db, row.room) : null };
   })();
+}
+
+/** その部屋で利用中のまま、精算が済んでいない予約。前の日も含めて、利用日時の最も早いもの。 */
+export function findUnsettled(db: Database, room: RoomId): Reservation | null {
+  const row = db
+    .prepare<[RoomId], ReservationRow>(
+      `SELECT ${COLUMNS} FROM reservations
+       WHERE room = ? AND status = 'in_use'
+       ORDER BY date, start_time
+       LIMIT 1`,
+    )
+    .get(room);
+  return row ? toReservation(row) : null;
 }
 
 /** 更新する予約を読む。画面が見ていた版と違えば、競合にする。書き込みの中で呼ぶ。 */
@@ -116,9 +137,9 @@ export function createReservation(db: Database, input: ReservationInput, now: st
 }
 
 /**
- * 予約を変更し、変更前と変更後の内容を履歴に残す。
+ * 予約を変更し、変更前と変更後の内容を履歴に残す。新しい枠がふさがっていれば、競合にする。
  *
- * 新しい枠がふさがっていれば、競合にする。readForUpdate で読んだ予約を、同じ書き込みの中で渡す。
+ * ここから下の更新には、readForUpdate で読んだ予約を、同じ書き込みの中で渡す。
  */
 export function changeReservation(
   db: Database,
@@ -126,44 +147,64 @@ export function changeReservation(
   input: ReservationInput,
   now: string,
 ): Reservation {
-  const id = parseNumber(reservation.number);
   const before = contentOf(reservation);
   const after = toContent(input);
   if (!hasChanges(before, after)) throw new ApiError('not_allowed', NO_CHANGES_ERROR);
+  const id = parseNumber(reservation.number);
   if (findOccupiedRooms(db, after, id).includes(after.room)) throw conflict();
-
-  const row = db
-    .prepare<unknown[], ReservationRow>(
-      `UPDATE reservations
-       SET version = version + 1, room = @room, date = @date, start_time = @startTime,
-         end_time = @endTime, group_name = @groupName, people = @people, memo = @memo,
-         price = @price
-       WHERE id = @id
-       RETURNING ${COLUMNS}`,
-    )
-    .get({ ...after, id });
-  if (!row) throw new Error('変更した予約を読めません');
-  addEvent(db, row.id, { type: 'changed', occurredAt: now, changes: { before, after } });
-  return toReservation(row);
+  const changes = { before, after };
+  return save(db, { ...reservation, ...after }, { type: 'changed', occurredAt: now, changes });
 }
 
-/** 予約をキャンセルし、履歴を残す。readForUpdate で読んだ予約を、同じ書き込みの中で渡す。 */
 export function cancelReservation(
   db: Database,
   reservation: Reservation,
-  reason: string,
+  cancelReason: string,
   now: string,
+): Reservation {
+  const cancelled: Reservation = { ...reservation, status: 'cancelled', cancelReason };
+  return save(db, cancelled, { type: 'cancelled', occurredAt: now });
+}
+
+export function checkInReservation(
+  db: Database,
+  reservation: Reservation,
+  now: string,
+): Reservation {
+  const checkedIn: Reservation = { ...reservation, status: 'in_use', checkedInAt: now };
+  return save(db, checkedIn, { type: 'checked_in', occurredAt: now });
+}
+
+/** 予約を精算する。早く終わっても、料金と時間は変えない。 */
+export function settleReservation(
+  db: Database,
+  reservation: Reservation,
+  paymentMethod: PaymentMethod,
+  now: string,
+): Reservation {
+  const settled: Reservation = { ...reservation, status: 'settled', settledAt: now, paymentMethod };
+  return save(db, settled, { type: 'settled', occurredAt: now });
+}
+
+/** 更新した予約を保存し、版を上げて、履歴を残す。 */
+function save(
+  db: Database,
+  updated: Reservation,
+  event: Omit<ReservationEvent, 'id'>,
 ): Reservation {
   const row = db
     .prepare<unknown[], ReservationRow>(
       `UPDATE reservations
-       SET version = version + 1, status = 'cancelled', cancel_reason = @reason
+       SET version = version + 1, status = @status, room = @room, date = @date,
+         start_time = @startTime, end_time = @endTime, group_name = @groupName, people = @people,
+         memo = @memo, price = @price, checked_in_at = @checkedInAt, settled_at = @settledAt,
+         payment_method = @paymentMethod, cancel_reason = @cancelReason
        WHERE id = @id
        RETURNING ${COLUMNS}`,
     )
-    .get({ reason, id: parseNumber(reservation.number) });
-  if (!row) throw new Error('キャンセルした予約を読めません');
-  addEvent(db, row.id, { type: 'cancelled', occurredAt: now });
+    .get({ ...updated, id: parseNumber(updated.number) });
+  if (!row) throw new Error('更新した予約を読めません');
+  addEvent(db, row.id, event);
   return toReservation(row);
 }
 

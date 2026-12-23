@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useRef } from 'react';
 import type {
   Reservation,
   ReservationChanges,
@@ -7,13 +7,15 @@ import type {
 } from '../../shared/api.ts';
 import { checkCancellable } from '../../shared/cancellation.ts';
 import { checkChangeable } from '../../shared/changes.ts';
+import { checkCheckInable } from '../../shared/check-in.ts';
 import { formatClock, formatDateTime } from '../../shared/datetime.ts';
-import { PAYMENT_METHOD_NAMES } from '../../shared/payment.ts';
+import { checkSettleable, describePayment, PAYMENT_METHOD_NAMES } from '../../shared/payment.ts';
 import { formatPrice } from '../../shared/rooms.ts';
+import type { ReservationActionProps } from '../action.ts';
 import { type ApiResult, useApi } from '../api.ts';
 import type { ServerClock } from '../clock.ts';
 import { focusTop, useFocusFallback } from '../focus.ts';
-import { advancePanel, type ReservationAction } from '../router.tsx';
+import { advancePanel, type PanelState, type ReservationAction } from '../router.tsx';
 import { STATUS_NAMES } from '../status.ts';
 import buttonStyles from '../styles/button.module.css';
 import detailStyles from '../styles/details.module.css';
@@ -21,9 +23,11 @@ import statusStyles from '../styles/status.module.css';
 import { CancelReservation } from './CancelReservation.tsx';
 import { ChangedItem, ChangedItems } from './ChangedItems.tsx';
 import { ChangeReservation } from './ChangeReservation.tsx';
+import { CheckInReservation } from './CheckInReservation.tsx';
 import { LoadNotice } from './LoadNotice.tsx';
 import { Panel } from './Panel.tsx';
 import styles from './ReservationPanel.module.css';
+import { SettleReservation } from './SettleReservation.tsx';
 import { TimeRangeText } from './TimeRangeText.tsx';
 
 const EVENT_NAMES: Record<ReservationEventType, string> = {
@@ -34,24 +38,50 @@ const EVENT_NAMES: Record<ReservationEventType, string> = {
   settled: '精算',
 };
 
-/** 詳細から始める操作。ボタンの文言、始められない理由、入力と確認の見出し。 */
-const ACTIONS: {
-  action: ReservationAction;
+/** 詳細から始める操作。 */
+interface Action {
+  name: ReservationAction;
+  /** 詳細に出すボタンの文言 */
   label: string;
-  check: (reservation: Reservation, now: string) => string | null;
-  titles: [input: string, confirmation: string];
-}[] = [
+  /** 次にすることとして、目立たせるか */
+  isPrimary?: boolean;
+  /** 始められない理由。始められれば null */
+  check: (reservation: Reservation, now: string, unsettled: Reservation | null) => string | null;
+  /** 入力と確認の見出し。1つの画面で済む操作は、その見出しだけ */
+  titles: [string, string?];
+  Form: ComponentType<ReservationActionProps>;
+}
+
+const ACTIONS: Action[] = [
   {
-    action: 'change',
+    name: 'check-in',
+    label: '入室',
+    isPrimary: true,
+    check: checkCheckInable,
+    titles: ['入室の確認'],
+    Form: CheckInReservation,
+  },
+  {
+    name: 'settle',
+    label: '精算',
+    isPrimary: true,
+    check: checkSettleable,
+    titles: ['精算'],
+    Form: SettleReservation,
+  },
+  {
+    name: 'change',
     label: '変更',
     check: checkChangeable,
     titles: ['予約を変更', '変更内容の確認'],
+    Form: ChangeReservation,
   },
   {
-    action: 'cancel',
+    name: 'cancel',
     label: 'キャンセル',
     check: checkCancellable,
     titles: ['予約をキャンセル', 'キャンセルの確認'],
+    Form: CancelReservation,
   },
 ];
 
@@ -83,12 +113,11 @@ export function ReservationPanel(props: ReservationPanelProps) {
     previousAction.current = action;
   }, [action, reload]);
 
-  const titles = ACTIONS.find((item) => item.action === action)?.titles;
-  const ActionForm = action === 'cancel' ? CancelReservation : ChangeReservation;
+  const current = ACTIONS.find(({ name }) => name === action);
   return (
-    <Panel title={titles ? titles[isConfirming ? 1 : 0] : '予約の詳細'}>
-      {action && data && clock.now ? (
-        <ActionForm
+    <Panel title={current?.titles[isConfirming ? 1 : 0] ?? '予約の詳細'}>
+      {current && data && clock.now ? (
+        <current.Form
           reservation={data.reservation}
           reload={reload}
           isConfirming={isConfirming}
@@ -104,7 +133,6 @@ export function ReservationPanel(props: ReservationPanelProps) {
 type DetailProps = ApiResult<ReservationDetailResponse> & { now: string | null };
 
 function Detail({ data, failed, loading, reload, now }: DetailProps) {
-  const actions = ACTIONS.filter(({ check }) => data && now && !check(data.reservation, now));
   return (
     <>
       {(!data || failed) && (
@@ -113,18 +141,7 @@ function Detail({ data, failed, loading, reload, now }: DetailProps) {
       {data && (
         <>
           <Fields reservation={data.reservation} />
-          {actions.length > 0 && (
-            <div className={styles.actions}>
-              {actions.map(({ action, label }) => (
-                <ActionButton
-                  key={action}
-                  number={data.reservation.number}
-                  action={action}
-                  label={label}
-                />
-              ))}
-            </div>
-          )}
+          {now && <Actions {...data} now={now} />}
           <History {...data} />
         </>
       )}
@@ -132,25 +149,63 @@ function Detail({ data, failed, loading, reload, now }: DetailProps) {
   );
 }
 
-interface ActionButtonProps {
-  number: string;
-  action: ReservationAction;
-  label: string;
+/** いまできる操作のボタン。予約済なら、入室にできない理由も出す。 */
+function Actions({ reservation, unsettled, now }: ReservationDetailResponse & { now: string }) {
+  const { number, status } = reservation;
+  const actions = ACTIONS.filter(({ check }) => !check(reservation, now, unsettled));
+  const checkInError = status === 'reserved' && checkCheckInable(reservation, now, unsettled);
+  return (
+    <>
+      {checkInError && (
+        <div className={styles.guide}>
+          <p>{checkInError}</p>
+          {/* 時刻は合っていて、先の精算だけが残っているとき */}
+          {unsettled && !checkCheckInable(reservation, now, null) && (
+            <AdvanceButton to={{ name: 'reservation', number: unsettled.number }}>
+              {unsettled.number}の詳細を開く
+            </AdvanceButton>
+          )}
+        </div>
+      )}
+      {actions.length > 0 && (
+        <div className={styles.actions}>
+          {actions.map(({ name, label, isPrimary }) => (
+            <AdvanceButton
+              key={name}
+              id={idOf(name)}
+              isPrimary={isPrimary}
+              to={{ name: 'reservation', number, action: name }}
+            >
+              {label}
+            </AdvanceButton>
+          ))}
+        </div>
+      )}
+    </>
+  );
 }
 
-/** 詳細から操作を始めるボタン。 */
-function ActionButton({ number, action, label }: ActionButtonProps) {
+interface AdvanceButtonProps {
+  id?: string;
+  isPrimary?: boolean | undefined;
+  /** 押したときに進む段階 */
+  to: PanelState;
+  children: ReactNode;
+}
+
+/** パネルの中の、次の段階に進むボタン。 */
+function AdvanceButton({ id, isPrimary, to, children }: AdvanceButtonProps) {
   // 開いている間に、時刻やほかの端末の操作で、できなくなることがある
   const ref = useFocusFallback<HTMLButtonElement>();
   return (
     <button
       ref={ref}
       type="button"
-      id={idOf(action)}
-      className={buttonStyles.outline}
-      onClick={() => advancePanel({ name: 'reservation', number, action })}
+      id={id}
+      className={isPrimary ? buttonStyles.primary : buttonStyles.outline}
+      onClick={() => advancePanel(to)}
     >
-      {label}
+      {children}
     </button>
   );
 }
@@ -214,6 +269,7 @@ function History({ reservation, events }: ReservationDetailResponse) {
           <li key={id}>
             <span className={styles.occurredAt}>{formatClock(occurredAt)}</span>
             <span>{EVENT_NAMES[type]}</span>
+            {/* 精算のあとは変わらないので、予約の値を使う */}
             {type === 'settled' && <span>{describePayment(reservation)}</span>}
             {changes && <Changes {...changes} />}
             {type === 'cancelled' && (
@@ -243,9 +299,4 @@ function Changes({ before, after }: ReservationChanges) {
       )}
     </dl>
   );
-}
-
-/** 「現金 3,000円」。精算のあとは変わらないので、履歴にも予約の値を使う。 */
-function describePayment({ paymentMethod, price }: Reservation): string {
-  return `${paymentMethod ? PAYMENT_METHOD_NAMES[paymentMethod] : ''} ${formatPrice(price)}`;
 }
