@@ -1,0 +1,65 @@
+@import "@fontsource-variable/noto-sans-jp/index.css";
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+html {
+  /* キーボードで移ったとき、下部ナビの裏に隠れないようにする */
+  scroll-padding-bottom: calc(var(--nav-height) + 2 * var(--space));
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text) / 1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+h1 {
+  font-size: var(--text-title);
+}
+
+:focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 0;
+  }
+}

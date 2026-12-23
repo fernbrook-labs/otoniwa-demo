@@ -1,0 +1,50 @@
+/* 仕様2章の色、文字、余白、角丸。部品の見た目は、必ずここの値を使う。 */
+:root {
+  --paper: #f7f6f0;
+  --sheet: #ffffff;
+  --ink: #1e3530;
+  --ink-sub: #52635d;
+  --line: #d5d9d0;
+  --accent: #b64125;
+  --on-accent: #ffffff;
+
+  --reserved-paper: #e7efea;
+  --reserved-line: #527f6f;
+  --reserved-ink: #285449;
+  --in-use-paper: #fce5cd;
+  --in-use-line: #d27430;
+  --in-use-ink: #833817;
+  --settled-paper: #e8ebf5;
+  --settled-line: #7884ad;
+  --settled-ink: #444e79;
+  --maintenance-paper: #f1f1ed;
+  --maintenance-stripe: #e0e1db;
+  --maintenance-line: #888d83;
+  --maintenance-ink: #50584f;
+
+  --font: "Noto Sans JP Variable", "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif;
+  /* 日付と画面の見出し */
+  --text-title: 17px;
+  --text-large: 16px;
+  --text: 14px;
+  --note: 13px;
+  --note-small: 12px;
+
+  --space: 8px;
+  --radius-small: 6px;
+  --radius: 8px;
+  --radius-large: 10px;
+  --focus: 3px solid var(--ink);
+
+  --page-margin: 16px;
+  --header-height: 60px;
+  --nav-height: 62px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --text-title: 26px;
+    --page-margin: 4.1667%;
+    --header-height: 80px;
+  }
+}

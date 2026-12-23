@@ -1,0 +1,11 @@
+.main {
+  padding: calc(2 * var(--space)) var(--page-margin);
+  /* 最後の行が下部ナビに隠れないようにする */
+  padding-bottom: calc(var(--nav-height) + 2 * var(--space));
+}
+
+@media (min-width: 1024px) {
+  .main {
+    padding-block: calc(4 * var(--space));
+  }
+}

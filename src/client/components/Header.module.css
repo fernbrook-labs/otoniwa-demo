@@ -1,0 +1,116 @@
+.header {
+  display: flex;
+  align-items: center;
+  height: calc(var(--header-height) + 1px);
+  padding-inline: var(--page-margin);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.name {
+  margin-left: 15px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.roman {
+  display: none;
+  margin-left: 16px;
+  font-size: var(--note-small);
+  font-weight: 700;
+}
+
+.status {
+  display: flex;
+  margin-left: auto;
+  font-size: var(--note-small);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.clock {
+  margin-left: 18px;
+  padding-left: 18px;
+  border-left: 1px solid var(--ink-sub);
+}
+
+/* 狭い画面では下に固定し、1024px以上ではヘッダーの中に置く */
+.nav {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: var(--nav-height);
+  background: var(--sheet);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  color: var(--ink-sub);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
+.tab[aria-current] {
+  color: var(--accent);
+}
+
+.tab[aria-current]::before {
+  position: absolute;
+  top: 0;
+  left: 13px;
+  width: 62px;
+  height: 3px;
+  background: var(--accent);
+  content: "";
+}
+
+@media (min-width: 1024px) {
+  .roman {
+    display: inline;
+  }
+
+  .status {
+    font-size: var(--text);
+  }
+
+  .clock {
+    margin-left: 21px;
+    padding-left: 21px;
+  }
+
+  .nav {
+    position: static;
+    grid-template-columns: repeat(4, 62px);
+    column-gap: 52px;
+    height: 100%;
+    margin-left: 88px;
+    background: none;
+  }
+
+  .tab {
+    padding-left: 2px;
+  }
+
+  .tab[aria-current]::before {
+    top: auto;
+    bottom: 0;
+    left: 0;
+  }
+}
