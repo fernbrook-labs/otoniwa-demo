@@ -8,3 +8,8 @@
   width: 100%;
   margin-top: calc(3 * var(--space));
 }
+
+.reason {
+  margin-bottom: calc(2 * var(--space));
+  font-weight: 700;
+}

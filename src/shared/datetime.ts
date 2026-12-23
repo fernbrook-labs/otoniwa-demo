@@ -58,6 +58,13 @@ export function minutesBetween(startTime: string, endTime: string): number {
   return toMinutes(endTime) - toMinutes(startTime);
 }
 
+/** ある日の、開始から終了まで。 */
+export interface TimeRange {
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
 /** 開始から、終了の前までの時刻を、決まった分数おきに並べる。 */
 export function timesFrom(startTime: string, endTime: string, minutes: number): string[] {
   const times: string[] = [];
@@ -105,6 +112,11 @@ export function formatYear(date: string): string {
 export function formatMonthDay(date: string): string {
   const weekday = WEEKDAYS[toUtc(date).getUTCDay()];
   return `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日（${weekday}）`;
+}
+
+/** 「1月16日（土）13:00 – 15:00」 */
+export function formatTimeRange({ date, startTime, endTime }: TimeRange): string {
+  return `${formatMonthDay(date)}${startTime} – ${endTime}`;
 }
 
 /** 日時を「2027年1月16日（土）12:15」にする。 */

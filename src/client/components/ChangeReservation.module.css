@@ -2,8 +2,3 @@
 .details {
   grid-template-columns: 84px minmax(0, 1fr);
 }
-
-.reason {
-  margin-bottom: calc(2 * var(--space));
-  font-weight: 700;
-}

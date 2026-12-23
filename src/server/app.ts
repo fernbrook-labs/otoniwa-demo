@@ -16,6 +16,7 @@ import {
   parseReservationInput,
   type ReservationInput,
 } from '../shared/booking.ts';
+import { checkCancellable, parseCancelReason } from '../shared/cancellation.ts';
 import { checkChangeable } from '../shared/changes.ts';
 import { DATE_FORMAT_ERROR, isDate } from '../shared/datetime.ts';
 import { SCREENS } from '../shared/screens.ts';
@@ -28,6 +29,7 @@ import { ApiError, invalidInput } from './errors.ts';
 import { readLedger } from './ledger.ts';
 import { findResponse, runOnce } from './operations.ts';
 import {
+  cancelReservation,
   changeReservation,
   createReservation,
   parseNumber,
@@ -86,6 +88,12 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
   app.post<ByNumber>('/api/reservations/:number/change', (request) =>
     updateReservation(request, checkChangeable, (reservation, now) =>
       changeReservation(db, reservation, readInput(request.body, now), now),
+    ),
+  );
+
+  app.post<ByNumber>('/api/reservations/:number/cancel', (request) =>
+    updateReservation(request, checkCancellable, (reservation, now) =>
+      cancelReservation(db, reservation, readCancelReason(request.body), now),
     ),
   );
 
@@ -209,6 +217,13 @@ function readInput(body: unknown, now: string): ReservationInput {
   const { input, errors } = parseReservationInput(draft, now);
   if (errors) throw invalidInput(errors);
   return input;
+}
+
+function readCancelReason(body: unknown): string {
+  const { reason: text } = readObject(body);
+  const { reason, error } = parseCancelReason(typeof text === 'string' ? text : '');
+  if (error !== null) throw invalidInput({ reason: error });
+  return reason;
 }
 
 /** 予約を探す条件。省いた項目は、空文字と同じに扱う。 */

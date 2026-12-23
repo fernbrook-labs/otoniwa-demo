@@ -1,11 +1,12 @@
 import path from 'node:path';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, expect } from 'vitest';
 import { createApp } from '../../src/server/app.ts';
 import { fixedClock } from '../../src/server/clock.ts';
 import { type Database, openDatabase } from '../../src/server/database.ts';
 import { resetEvaluationDatabase } from '../../src/server/evaluation.ts';
-import { makeTemporaryDir, removeDir } from './database.ts';
+import type { ReservationDetailResponse } from '../../src/shared/api.ts';
+import { dumpTables, makeTemporaryDir, removeDir } from './database.ts';
 
 /** 評価に使う日時 */
 export const NOW = '2027-01-16T12:15:00+09:00';
@@ -55,6 +56,23 @@ export function setUpEvaluation(): { open: (now?: string) => TestApp } {
       };
     },
   };
+}
+
+export async function readDetail(app: TestApp, number: string): Promise<ReservationDetailResponse> {
+  return (await app.inject(`/api/reservations/${number}`)).json();
+}
+
+/** send で送った要求が拒否され、DBが何も変わらないことを確かめる。応答の本文を返す。 */
+export async function expectNoEffect(
+  { db }: TestApp,
+  status: number,
+  send: () => Promise<LightMyRequestResponse>,
+) {
+  const before = dumpTables(db);
+  const response = await send();
+  expect(response.statusCode).toBe(status);
+  expect(dumpTables(db)).toEqual(before);
+  return response.json();
 }
 
 let keyCount = 0;

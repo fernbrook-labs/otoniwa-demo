@@ -311,6 +311,42 @@ test.describe('開いている間に開始時刻になったとき', () => {
     await expect(inputOf(page).getByRole('button', { name: '詳細に戻る' })).toBeFocused();
   });
 
+  test('ほかの画面が開始を遅らせていれば、再取得すると、入力を残したまま続けられる', async ({
+    page,
+    db,
+  }) => {
+    await proceed(page, { groupName: '南風カルテット' });
+    db.prepare(
+      `UPDATE reservations
+       SET version = 2, start_time = '17:00', end_time = '18:00', price = 2000
+       WHERE id = 3`,
+    ).run();
+    await page.clock.runFor(30_000);
+    await submitOf(page).click();
+    await expect(alertOf(page)).toHaveText(CONFLICT);
+
+    // 読み直せるまでは、元の開始時刻で「変更できない」と決めない
+    await page.route('**/api/reservations/R0003', (route) => route.abort());
+    const failed = page.waitForEvent('requestfailed');
+    await refetchButtonOf(page).click();
+    await failed;
+    await expect(proceedButtonOf(page)).toBeDisabled();
+    await expect(alertOf(page)).toHaveText(CONFLICT);
+    await page.unroute('**/api/reservations/R0003');
+    await refetchButtonOf(page).click();
+    await expect(alertOf(page)).toHaveCount(0);
+    await fill(inputOf(page), { startTime: '17:00', duration: '60' });
+    await proceedButtonOf(page).click();
+    expect(await fieldsOf(confirmationOf(page))).toEqual([
+      ['予約番号', 'R0003'],
+      ['団体名', '南風トリオ→南風カルテット'],
+      ['差額', '0円'],
+      ['変更後の総額', '2,000円'],
+    ]);
+    await submitOf(page).click();
+    await expect(page.getByText('R0003を変更しました')).toBeVisible();
+  });
+
   test('結果が分からない変更があれば、確かめるためのボタンを残す', async ({ page }) => {
     await proceed(page, { room: 'B' });
     await page.route('**/api/reservations/R0003/change', loseResponse);

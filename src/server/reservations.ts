@@ -147,6 +147,26 @@ export function changeReservation(
   return toReservation(row);
 }
 
+/** 予約をキャンセルし、履歴を残す。readForUpdate で読んだ予約を、同じ書き込みの中で渡す。 */
+export function cancelReservation(
+  db: Database,
+  reservation: Reservation,
+  reason: string,
+  now: string,
+): Reservation {
+  const row = db
+    .prepare<unknown[], ReservationRow>(
+      `UPDATE reservations
+       SET version = version + 1, status = 'cancelled', cancel_reason = @reason
+       WHERE id = @id
+       RETURNING ${COLUMNS}`,
+    )
+    .get({ reason, id: parseNumber(reservation.number) });
+  if (!row) throw new Error('キャンセルした予約を読めません');
+  addEvent(db, row.id, { type: 'cancelled', occurredAt: now });
+  return toReservation(row);
+}
+
 function addEvent(db: Database, id: number, event: Omit<ReservationEvent, 'id'>): void {
   const { type, occurredAt, changes } = event;
   db.prepare(

@@ -9,7 +9,7 @@ import {
 } from './datetime.ts';
 import { CLOSING_TIME, OPENING_TIME, SLOT_MINUTES } from './hours.ts';
 import { ROOMS, type RoomId } from './rooms.ts';
-import { hasLineBreak, lengthOf, trimText } from './text.ts';
+import { checkText, trimText } from './text.ts';
 
 /** 予約の入力の決まり。画面とサーバーの両方で使う。 */
 
@@ -127,21 +127,16 @@ export function parseReservationInput(draft: ReservationDraft, now: string): Par
   } else if (!errors.people && draft.people > room.capacity) {
     errors.people = `${room.id}室の定員は${room.capacity}人です。人数か部屋を変えてください。`;
   }
-  if (!groupName) {
-    errors.groupName = '団体名を入力してください。';
-  } else if (hasLineBreak(groupName)) {
-    errors.groupName = '団体名には、改行を入れられません。';
-  } else if (lengthOf(groupName) > GROUP_NAME_LENGTH) {
-    errors.groupName = describeLength('団体名', groupName, GROUP_NAME_LENGTH);
-  }
-  if (lengthOf(memo) > MEMO_LENGTH) {
-    errors.memo = describeLength('メモ', memo, MEMO_LENGTH);
-  }
+  const groupNameError = checkText(groupName, {
+    name: '団体名',
+    limit: GROUP_NAME_LENGTH,
+    isRequired: true,
+    isSingleLine: true,
+  });
+  if (groupNameError) errors.groupName = groupNameError;
+  const memoError = checkText(memo, { name: 'メモ', limit: MEMO_LENGTH });
+  if (memoError) errors.memo = memoError;
 
   if (!room || Object.keys(errors).length > 0) return { input: null, errors };
   return { input: { ...draft, room: room.id, groupName, memo }, errors: null };
-}
-
-function describeLength(name: string, text: string, limit: number): string {
-  return `${name}は${limit}文字までです。いまは${lengthOf(text)}文字あります。`;
 }

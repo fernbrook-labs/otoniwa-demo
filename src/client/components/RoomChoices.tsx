@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { AvailabilityResponse } from '../../shared/api.ts';
 import type { BookingConditions } from '../../shared/booking.ts';
-import { addMinutes, formatMonthDay } from '../../shared/datetime.ts';
+import { addMinutes, formatTimeRange } from '../../shared/datetime.ts';
 import { formatPrice, type RoomId, roomOf } from '../../shared/rooms.ts';
 import type { ApiResult } from '../api.ts';
 import { LoadNotice } from './LoadNotice.tsx';
@@ -100,5 +100,5 @@ export function RoomChoices(props: RoomChoicesProps) {
 
 /** 「1月16日（土）13:00 – 14:30」 */
 function describeTime({ date, startTime, durationMinutes }: BookingConditions): string {
-  return `${formatMonthDay(date)}${startTime} – ${addMinutes(startTime, durationMinutes)}`;
+  return formatTimeRange({ date, startTime, endTime: addMinutes(startTime, durationMinutes) });
 }

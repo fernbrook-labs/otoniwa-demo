@@ -120,6 +120,7 @@ export interface ExpectedVersion {
  *
  * POST /api/reservations 要求は ReservationInput
  * POST /api/reservations/{予約番号}/change 要求は ReservationInput と ExpectedVersion
+ * POST /api/reservations/{予約番号}/cancel 要求は、理由の reason と ExpectedVersion
  */
 export interface ReservationResponse {
   reservation: Reservation;

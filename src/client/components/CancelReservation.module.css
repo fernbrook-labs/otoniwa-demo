@@ -1,0 +1,3 @@
+.target {
+  margin-bottom: calc(3 * var(--space));
+}

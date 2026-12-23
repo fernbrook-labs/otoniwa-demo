@@ -151,6 +151,8 @@ describe('起動', () => {
     build();
     const server = await start(['--port', '0']);
     const socket = connect(Number(new URL(server.url).port), '127.0.0.1');
+    // サーバーの切り方によっては、ECONNRESET になる
+    socket.on('error', () => {});
     await once(socket, 'connect');
     const started = Date.now();
     await server.stop();

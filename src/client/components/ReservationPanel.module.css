@@ -10,6 +10,9 @@
 }
 
 .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space);
   margin-top: calc(3 * var(--space));
 }
 
@@ -28,7 +31,8 @@
   margin-top: var(--space);
 }
 
-.changes {
+/* 履歴に添える、変更前後の値や、キャンセルの理由 */
+.more {
   display: grid;
   flex: 1 0 100%;
   grid-template-columns: auto minmax(0, 1fr);
@@ -40,7 +44,7 @@
   overflow-wrap: anywhere;
 }
 
-.changes > dt {
+.more > dt {
   color: var(--ink-sub);
 }
 

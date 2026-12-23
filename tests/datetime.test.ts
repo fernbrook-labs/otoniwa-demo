@@ -6,6 +6,7 @@ import {
   formatDate,
   formatDateTime,
   formatMonth,
+  formatTimeRange,
   isBefore,
   isDate,
   isLocalDateTime,
@@ -206,4 +207,9 @@ describe('時計の表示にする', () => {
   ])('%s は %s', (dateTime, expected) => {
     expect(formatClock(dateTime)).toBe(expected);
   });
+});
+
+test('時間帯を、年のない日付で始めて書く', () => {
+  const range = { date: '2027-01-16', startTime: '13:00', endTime: '15:00' };
+  expect(formatTimeRange(range)).toBe('1月16日（土）13:00 – 15:00');
 });

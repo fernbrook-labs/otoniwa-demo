@@ -1,12 +1,13 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type {
   Reservation,
   ReservationChanges,
   ReservationDetailResponse,
   ReservationEventType,
 } from '../../shared/api.ts';
+import { checkCancellable } from '../../shared/cancellation.ts';
 import { checkChangeable } from '../../shared/changes.ts';
-import { formatClock, formatDate, formatDateTime } from '../../shared/datetime.ts';
+import { formatClock, formatDateTime } from '../../shared/datetime.ts';
 import { PAYMENT_METHOD_NAMES } from '../../shared/payment.ts';
 import { formatPrice } from '../../shared/rooms.ts';
 import { type ApiResult, useApi } from '../api.ts';
@@ -17,11 +18,13 @@ import { STATUS_NAMES } from '../status.ts';
 import buttonStyles from '../styles/button.module.css';
 import detailStyles from '../styles/details.module.css';
 import statusStyles from '../styles/status.module.css';
+import { CancelReservation } from './CancelReservation.tsx';
 import { ChangedItem, ChangedItems } from './ChangedItems.tsx';
 import { ChangeReservation } from './ChangeReservation.tsx';
 import { LoadNotice } from './LoadNotice.tsx';
 import { Panel } from './Panel.tsx';
 import styles from './ReservationPanel.module.css';
+import { TimeRangeText } from './TimeRangeText.tsx';
 
 const EVENT_NAMES: Record<ReservationEventType, string> = {
   created: '作成',
@@ -30,6 +33,27 @@ const EVENT_NAMES: Record<ReservationEventType, string> = {
   checked_in: '入室',
   settled: '精算',
 };
+
+/** 詳細から始める操作。ボタンの文言、始められない理由、入力と確認の見出し。 */
+const ACTIONS: {
+  action: ReservationAction;
+  label: string;
+  check: (reservation: Reservation, now: string) => string | null;
+  titles: [input: string, confirmation: string];
+}[] = [
+  {
+    action: 'change',
+    label: '変更',
+    check: checkChangeable,
+    titles: ['予約を変更', '変更内容の確認'],
+  },
+  {
+    action: 'cancel',
+    label: 'キャンセル',
+    check: checkCancellable,
+    titles: ['予約をキャンセル', 'キャンセルの確認'],
+  },
+];
 
 interface ReservationPanelProps {
   number: string;
@@ -59,10 +83,12 @@ export function ReservationPanel(props: ReservationPanelProps) {
     previousAction.current = action;
   }, [action, reload]);
 
+  const titles = ACTIONS.find((item) => item.action === action)?.titles;
+  const ActionForm = action === 'cancel' ? CancelReservation : ChangeReservation;
   return (
-    <Panel title={!action ? '予約の詳細' : isConfirming ? '変更内容の確認' : '予約を変更'}>
+    <Panel title={titles ? titles[isConfirming ? 1 : 0] : '予約の詳細'}>
       {action && data && clock.now ? (
-        <ChangeReservation
+        <ActionForm
           reservation={data.reservation}
           reload={reload}
           isConfirming={isConfirming}
@@ -78,6 +104,7 @@ export function ReservationPanel(props: ReservationPanelProps) {
 type DetailProps = ApiResult<ReservationDetailResponse> & { now: string | null };
 
 function Detail({ data, failed, loading, reload, now }: DetailProps) {
+  const actions = ACTIONS.filter(({ check }) => data && now && !check(data.reservation, now));
   return (
     <>
       {(!data || failed) && (
@@ -86,11 +113,16 @@ function Detail({ data, failed, loading, reload, now }: DetailProps) {
       {data && (
         <>
           <Fields reservation={data.reservation} />
-          {now && checkChangeable(data.reservation, now) === null && (
+          {actions.length > 0 && (
             <div className={styles.actions}>
-              <ActionButton number={data.reservation.number} action="change">
-                変更
-              </ActionButton>
+              {actions.map(({ action, label }) => (
+                <ActionButton
+                  key={action}
+                  number={data.reservation.number}
+                  action={action}
+                  label={label}
+                />
+              ))}
             </div>
           )}
           <History {...data} />
@@ -103,11 +135,11 @@ function Detail({ data, failed, loading, reload, now }: DetailProps) {
 interface ActionButtonProps {
   number: string;
   action: ReservationAction;
-  children: ReactNode;
+  label: string;
 }
 
 /** 詳細から操作を始めるボタン。 */
-function ActionButton({ number, action, children }: ActionButtonProps) {
+function ActionButton({ number, action, label }: ActionButtonProps) {
   // 開いている間に、時刻やほかの端末の操作で、できなくなることがある
   const ref = useFocusFallback<HTMLButtonElement>();
   return (
@@ -118,7 +150,7 @@ function ActionButton({ number, action, children }: ActionButtonProps) {
       className={buttonStyles.outline}
       onClick={() => advancePanel({ name: 'reservation', number, action })}
     >
-      {children}
+      {label}
     </button>
   );
 }
@@ -128,7 +160,7 @@ function idOf(action: ReservationAction): string {
 }
 
 function Fields({ reservation }: { reservation: Reservation }) {
-  const { status, startTime, endTime, paymentMethod, settledAt, cancelReason } = reservation;
+  const { status, paymentMethod, settledAt, cancelReason } = reservation;
   return (
     <dl className={detailStyles.details}>
       <dt>予約番号</dt>
@@ -139,10 +171,7 @@ function Fields({ reservation }: { reservation: Reservation }) {
       </dd>
       <dt>利用日時</dt>
       <dd>
-        <span className={detailStyles.unbroken}>{formatDate(reservation.date)}</span>
-        <span className={detailStyles.unbroken}>
-          {startTime} – {endTime}
-        </span>
+        <TimeRangeText {...reservation} />
       </dd>
       <dt>部屋</dt>
       <dd>{reservation.room}室</dd>
@@ -187,6 +216,12 @@ function History({ reservation, events }: ReservationDetailResponse) {
             <span>{EVENT_NAMES[type]}</span>
             {type === 'settled' && <span>{describePayment(reservation)}</span>}
             {changes && <Changes {...changes} />}
+            {type === 'cancelled' && (
+              <dl className={styles.more}>
+                <dt>理由</dt>
+                <dd className={detailStyles.multiline}>{reservation.cancelReason}</dd>
+              </dl>
+            )}
           </li>
         ))}
       </ol>
@@ -197,7 +232,7 @@ function History({ reservation, events }: ReservationDetailResponse) {
 /** 変更の履歴に添える、変わった項目の前後の値。 */
 function Changes({ before, after }: ReservationChanges) {
   return (
-    <dl className={styles.changes}>
+    <dl className={styles.more}>
       <ChangedItems before={before} after={after} />
       {before.price !== after.price && (
         <ChangedItem

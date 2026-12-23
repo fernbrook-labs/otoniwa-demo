@@ -18,3 +18,23 @@ export function lengthOf(text: string): number {
 export function hasLineBreak(text: string): boolean {
   return /[\n\v\f\r\u0085\u2028\u2029]/.test(text);
 }
+
+interface TextRule {
+  /** 理由の文に使う、欄の名前 */
+  name: string;
+  /** 文字数の上限 */
+  limit: number;
+  isRequired?: boolean;
+  isSingleLine?: boolean;
+}
+
+/** 入力した文が正しくない理由。正しければ null。text には、前後の空白を除いたものを渡す。 */
+export function checkText(text: string, rule: TextRule): string | null {
+  const { name, limit, isRequired, isSingleLine } = rule;
+  if (isRequired && !text) return `${name}を入力してください。`;
+  if (isSingleLine && hasLineBreak(text)) return `${name}には、改行を入れられません。`;
+  if (lengthOf(text) > limit) {
+    return `${name}は${limit}文字までです。いまは${lengthOf(text)}文字あります。`;
+  }
+  return null;
+}

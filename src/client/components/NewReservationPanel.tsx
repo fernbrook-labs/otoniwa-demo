@@ -1,6 +1,6 @@
 import type { ReservationResponse } from '../../shared/api.ts';
 import type { ReservationInput } from '../../shared/booking.ts';
-import { addMinutes, formatDate } from '../../shared/datetime.ts';
+import { addMinutes } from '../../shared/datetime.ts';
 import { formatPrice, priceOf } from '../../shared/rooms.ts';
 import { refresh } from '../api.ts';
 import type { ServerClock } from '../clock.ts';
@@ -11,6 +11,7 @@ import { LoadNotice } from './LoadNotice.tsx';
 import { Panel } from './Panel.tsx';
 import { ReservationEditor, showResult } from './ReservationEditor.tsx';
 import { type InitialValues, useReservationForm } from './ReservationFields.tsx';
+import { TimeRangeText } from './TimeRangeText.tsx';
 
 interface NewReservationPanelProps extends InitialValues {
   /** 入力を終えて、確認しているところか */
@@ -79,10 +80,11 @@ function InputDetails({ input }: { input: ReservationInput }) {
     <dl className={detailStyles.details}>
       <dt>利用日時</dt>
       <dd>
-        <span className={detailStyles.unbroken}>{formatDate(date)}</span>
-        <span className={detailStyles.unbroken}>
-          {startTime} – {addMinutes(startTime, durationMinutes)}
-        </span>
+        <TimeRangeText
+          date={date}
+          startTime={startTime}
+          endTime={addMinutes(startTime, durationMinutes)}
+        />
       </dd>
       <dt>部屋</dt>
       <dd>{room}室</dd>

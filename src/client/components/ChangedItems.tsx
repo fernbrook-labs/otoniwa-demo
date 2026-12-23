@@ -1,5 +1,5 @@
 import type { ReservationChanges, ReservationContent } from '../../shared/api.ts';
-import { formatMonthDay } from '../../shared/datetime.ts';
+import { formatTimeRange } from '../../shared/datetime.ts';
 import detailStyles from '../styles/details.module.css';
 import styles from './ChangedItems.module.css';
 
@@ -14,7 +14,7 @@ const ITEMS: Item[] = [
   {
     name: '利用日時',
     keys: ['date', 'startTime', 'endTime'],
-    describe: ({ date, startTime, endTime }) => `${formatMonthDay(date)}${startTime} – ${endTime}`,
+    describe: formatTimeRange,
   },
   { name: '部屋', keys: ['room'], describe: ({ room }) => `${room}室` },
   { name: '人数', keys: ['people'], describe: ({ people }) => `${people}人` },

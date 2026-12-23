@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { hasLineBreak, lengthOf, trimText } from '../src/shared/text.ts';
+import { describe, expect, test } from 'vitest';
+import { checkText, hasLineBreak, lengthOf, trimText } from '../src/shared/text.ts';
 
 test.each([
   ['夜風', '夜風'],
@@ -34,4 +34,19 @@ test.each(['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029'])(
 
 test('空白やタブは、改行とみなさない', () => {
   expect(hasLineBreak('夜　風 と\t海')).toBe(false);
+});
+
+describe('入力した文を確かめる', () => {
+  test.each(['', '夜', '夜\n風', '🎸🎸🎸'])('決まりが文字数だけなら、%j は正しい', (text) => {
+    expect(checkText(text, { name: '理由', limit: 3 })).toBeNull();
+  });
+
+  test.each([
+    ['', '理由を入力してください。'],
+    ['夜\n風', '理由には、改行を入れられません。'],
+    ['夜風と海', '理由は3文字までです。いまは4文字あります。'],
+  ])('%j の理由の文は「%s」', (text, message) => {
+    const rule = { name: '理由', limit: 3, isRequired: true, isSingleLine: true };
+    expect(checkText(text, rule)).toBe(message);
+  });
 });

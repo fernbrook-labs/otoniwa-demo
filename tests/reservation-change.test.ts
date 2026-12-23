@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type {
-  AvailabilityResponse,
-  Reservation,
-  ReservationContent,
-  ReservationDetailResponse,
-} from '../src/shared/api.ts';
+import type { AvailabilityResponse, Reservation, ReservationContent } from '../src/shared/api.ts';
 import type { ReservationInput } from '../src/shared/booking.ts';
-import { createKey, NOW, setUpEvaluation, type TestApp } from './support/app.ts';
+import {
+  createKey,
+  expectNoEffect,
+  NOW,
+  readDetail,
+  setUpEvaluation,
+  type TestApp,
+} from './support/app.ts';
 import { dumpTables, insertReservation } from './support/database.ts';
 
 /** 初期データの R0003 */
@@ -55,10 +57,6 @@ function change(changes: object = {}, options: Options = {}) {
   return target.post(`/api/reservations/${number}/change`, body, key);
 }
 
-async function readDetail(number = 'R0003'): Promise<ReservationDetailResponse> {
-  return (await app.inject(`/api/reservations/${number}`)).json();
-}
-
 /** 空室を、料金を付けずに並べたもの。 */
 async function searchRooms(query: string): Promise<string> {
   const response = await app.inject(`/api/availability?date=2027-01-16&${query}`);
@@ -67,12 +65,8 @@ async function searchRooms(query: string): Promise<string> {
 }
 
 /** 拒否され、予約も履歴も変わらない。 */
-async function expectRejected(changes: object, status: number, options?: Options) {
-  const before = dumpTables(app.db);
-  const response = await change(changes, options);
-  expect(response.statusCode).toBe(status);
-  expect(dumpTables(app.db)).toEqual(before);
-  return response.json();
+function expectRejected(changes: object, status: number, options?: Options) {
+  return expectNoEffect(app, status, () => change(changes, options));
 }
 
 describe('予約の変更', () => {
@@ -84,15 +78,18 @@ describe('予約の変更', () => {
 
     const body = await expectRejected({ room: 'B', startTime: '14:00', expectedVersion: 2 }, 409);
     expect(body).toEqual({ code: 'conflict', message: '別の操作で予約状況が変わりました' });
-    expect((await readDetail()).reservation).toMatchObject({ ...changed, endTime: '17:00' });
+    expect((await readDetail(app, 'R0003')).reservation).toMatchObject({
+      ...changed,
+      endTime: '17:00',
+    });
   });
 
   test('T07 B室へ変更すると、番号はそのまま4,800円になり、旧枠が空き、前後の値が履歴に残る', async () => {
-    const { reservation: before, events } = await readDetail();
+    const { reservation: before, events } = await readDetail(app, 'R0003');
     const response = await change({ room: 'B' });
     const reservation: Reservation = { ...before, version: 2, room: 'B', price: 4800 };
     expect(response.json()).toEqual({ reservation });
-    expect(await readDetail()).toEqual({
+    expect(await readDetail(app, 'R0003')).toEqual({
       reservation,
       events: [
         ...events,
@@ -128,7 +125,7 @@ describe('予約の変更', () => {
       memo: ' 椅子を2脚\n追加 ',
     });
     expect(response.json()).toMatchObject({ reservation: after });
-    const { events } = await readDetail();
+    const { events } = await readDetail(app, 'R0003');
     expect(events.at(-1)?.changes).toEqual({ before: CURRENT_CONTENT, after });
   });
 
@@ -144,14 +141,14 @@ describe('予約の変更', () => {
     const response = await change(input);
     const after = { ...CURRENT_CONTENT, ...expected };
     expect(response.json()).toMatchObject({ reservation: after });
-    const { events } = await readDetail();
+    const { events } = await readDetail(app, 'R0003');
     expect(events.at(-1)?.changes).toEqual({ before: CURRENT_CONTENT, after });
   });
 
   test('続けて変更すると、履歴が1件ずつ増える', async () => {
     await change({ room: 'B' });
     await change({ expectedVersion: 2 });
-    const { reservation, events } = await readDetail();
+    const { reservation, events } = await readDetail(app, 'R0003');
     expect(reservation).toMatchObject({ version: 3, room: 'A', price: 4000 });
     expect(events.map(({ type }) => type)).toEqual(['created', 'changed', 'changed']);
   });
@@ -237,7 +234,10 @@ describe('古い画面と、同時の操作', () => {
     await change({ room: 'B' });
     const body = await expectRejected({ groupName: '南風カルテット' }, 409);
     expect(body).toEqual({ code: 'conflict', message: '別の操作で予約状況が変わりました' });
-    expect((await readDetail()).reservation).toMatchObject({ room: 'B', groupName: '南風トリオ' });
+    expect((await readDetail(app, 'R0003')).reservation).toMatchObject({
+      room: 'B',
+      groupName: '南風トリオ',
+    });
   });
 
   test('先に開始時刻を過ぎていても、古い画面からの変更は、競合として知らせる', async () => {
@@ -264,7 +264,7 @@ describe('古い画面と、同時の操作', () => {
       change({ room: 'C' }, { target: evaluation.open() }),
     ]);
     expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
-    const { reservation, events } = await readDetail();
+    const { reservation, events } = await readDetail(app, 'R0003');
     expect(reservation.version).toBe(2);
     expect(events).toHaveLength(2);
   });

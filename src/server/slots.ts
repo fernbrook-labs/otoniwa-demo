@@ -1,11 +1,6 @@
+import type { TimeRange } from '../shared/datetime.ts';
 import type { RoomId } from '../shared/rooms.ts';
 import type { Database } from './database.ts';
-
-export interface TimeRange {
-  date: string;
-  startTime: string;
-  endTime: string;
-}
 
 /**
  * 指定した時間が、予約か整備でふさがっている室。
