@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+const TIMEOUT = 10_000;
+
+/** サーバーから読む。10秒以内に成功の応答がなければ、例外を投げる。 */
+async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
+  // AbortSignal.any は、対象にしている古いブラウザで使えない
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort);
+  const timer = window.setTimeout(abort, TIMEOUT);
+  try {
+    const response = await fetch(path, { signal: controller.signal });
+    if (!response.ok) throw new Error(`読み込めません（${response.status}）: ${path}`);
+    return (await response.json()) as T;
+  } finally {
+    window.clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
+}
+
+interface ApiState<T> {
+  /** 読み込んだ内容。まだなければ undefined */
+  data?: T;
+  /** 最後に終わった読み込みが失敗だったか */
+  failed: boolean;
+  loading: boolean;
+}
+
+const INITIAL: ApiState<never> = { failed: false, loading: true };
+
+/**
+ * 画面に出す内容を、サーバーから読む。path が null の間は待つ。
+ *
+ * path が変わると、前の内容を捨てて読み込む。reload で読み直す間は、前の内容を残す。
+ */
+export function useApi<T>(path: string | null): ApiState<T> & { reload: () => void } {
+  const [state, setState] = useState<ApiState<T> & { path: string | null }>({ ...INITIAL, path });
+  const request = useRef<AbortController>(null);
+
+  const load = useCallback(() => {
+    request.current?.abort();
+    if (path === null) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setState((previous) => ({
+      ...(previous.path === path ? previous : INITIAL),
+      path,
+      loading: true,
+    }));
+    getJson<T>(path, controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted) setState({ path, data, failed: false, loading: false });
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setState((previous) => ({ ...previous, failed: true, loading: false }));
+      },
+    );
+  }, [path]);
+
+  useEffect(() => {
+    load();
+    return () => request.current?.abort();
+  }, [load]);
+
+  // path が変わった直後の描画で、前の内容を見せない
+  const { data, failed, loading } = state.path === path ? state : INITIAL;
+  return { data, failed, loading, reload: load };
+}

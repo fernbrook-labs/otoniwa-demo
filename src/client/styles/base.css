@@ -53,6 +53,15 @@ h1 {
   font-size: var(--text-title);
 }
 
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 :focus-visible {
   outline: var(--focus);
   outline-offset: 2px;

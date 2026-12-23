@@ -1,0 +1,30 @@
+/* 状態ごとの背景、左線、文字の色。台帳の枠、一覧の項目、凡例で使う。 */
+.reserved {
+  --status-background: var(--reserved-paper);
+  --status-line: var(--reserved-line);
+  --status-ink: var(--reserved-ink);
+}
+
+.in_use {
+  --status-background: var(--in-use-paper);
+  --status-line: var(--in-use-line);
+  --status-ink: var(--in-use-ink);
+}
+
+.settled {
+  --status-background: var(--settled-paper);
+  --status-line: var(--settled-line);
+  --status-ink: var(--settled-ink);
+}
+
+/* 斜めに1pxの線を引く。間隔は、横に測って9px */
+.maintenance {
+  --status-background: repeating-linear-gradient(
+      135deg,
+      transparent 0 5.364px,
+      var(--maintenance-stripe) 5.364px 6.364px
+    )
+    var(--maintenance-paper);
+  --status-line: var(--maintenance-line);
+  --status-ink: var(--maintenance-ink);
+}

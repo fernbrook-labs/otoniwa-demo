@@ -5,6 +5,9 @@
   --ink: #1e3530;
   --ink-sub: #52635d;
   --line: #d5d9d0;
+  /* 台帳の縦線。1時間ごとと、30分ごと */
+  --hour-line: #dfe4de;
+  --half-hour-line: #edefeb;
   --accent: #b64125;
   --on-accent: #ffffff;
 

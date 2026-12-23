@@ -31,8 +31,23 @@ export function minutesBetween(startTime: string, endTime: string): number {
   return toMinutes(endTime) - toMinutes(startTime);
 }
 
+/** 開始から、終了の前までの時刻を、決まった分数おきに並べる。 */
+export function timesFrom(startTime: string, endTime: string, minutes: number): string[] {
+  const times: string[] = [];
+  for (let time = toMinutes(startTime); time < toMinutes(endTime); time += minutes) {
+    const [hour, minute] = [Math.floor(time / 60), time % 60];
+    times.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+  }
+  return times;
+}
+
 function toMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+/** 「2027年1月16日（土）」 */
+export function formatDate(date: string): string {
+  return `${Number(date.slice(0, 4))}年${formatMonthDay(date)}`;
 }
 
 /** 「1月16日（土）」 */

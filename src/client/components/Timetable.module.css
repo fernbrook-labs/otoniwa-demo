@@ -1,0 +1,144 @@
+.timetable {
+  position: relative;
+  /* 枠線は、10:00の位置がずれないように、幅に含まれない outline で引く */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  border-radius: var(--radius-large);
+  background: var(--sheet);
+  isolation: isolate;
+}
+
+.corner,
+.hours {
+  color: var(--ink-sub);
+  font-weight: 700;
+  line-height: 52px;
+}
+
+.corner {
+  padding-left: 20px;
+}
+
+/* 見出しから台帳の下端まで伸ばし、枠の後ろに縦線を引く */
+.hours {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 160px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.hours > li {
+  position: relative;
+  padding-left: 8px;
+}
+
+.hours > li::before,
+.hours > li::after {
+  position: absolute;
+  top: 52px;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--hour-line);
+  content: "";
+}
+
+.hours > li::after {
+  left: 50%;
+  background: var(--half-hour-line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  height: 113px;
+  border-top: 1px solid var(--line);
+}
+
+.room {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  align-content: center;
+  row-gap: 4px;
+  padding-left: 20px;
+}
+
+.room > h3 {
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.capacity {
+  font-weight: 700;
+}
+
+.price {
+  color: var(--ink-sub);
+  font-size: var(--note);
+}
+
+.track {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+}
+
+/* 押せる範囲は時刻どおりの幅にし、見える面だけを内側に置く */
+.slot {
+  grid-row: 1;
+  container-type: inline-size;
+  padding: 10px 4px 11px;
+}
+
+.face {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding-left: 12px;
+  border-left: 4px solid var(--status-line);
+  border-radius: 2px var(--radius-small) var(--radius-small) 2px;
+  background: var(--status-background);
+  color: var(--status-ink);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.time,
+.status {
+  font-size: var(--note);
+}
+
+.name {
+  overflow: hidden;
+  padding-right: 4px;
+  font-size: var(--text-large);
+  font-weight: 700;
+  line-height: 30px;
+  text-overflow: ellipsis;
+}
+
+/* 短い枠では、終了時刻、名称、開始時刻の順に省く。幅の条件は、枠の余白を除いた、面の幅 */
+@container (max-width: 102px) {
+  .end {
+    display: none;
+  }
+}
+
+@container (max-width: 72px) {
+  .name {
+    display: none;
+  }
+}
+
+@container (max-width: 56px) {
+  .face {
+    padding-left: 5px;
+  }
+
+  .time {
+    display: none;
+  }
+}

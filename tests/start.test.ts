@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -143,6 +145,17 @@ describe('起動', () => {
     expect(new URL(url).hostname).toBe('127.0.0.1');
     expect((await fetch(`${url}/api/clock`)).status).toBe(200);
     await expect(fetch(`http://${lanAddress}:${new URL(url).port}/api/clock`)).rejects.toThrow();
+  });
+
+  test('つながったままで要求を送らない相手がいても、止められる', async () => {
+    build();
+    const server = await start(['--port', '0']);
+    const socket = connect(Number(new URL(server.url).port), '127.0.0.1');
+    await once(socket, 'connect');
+    const started = Date.now();
+    await server.stop();
+    expect(Date.now() - started).toBeLessThan(5_000);
+    socket.destroy();
   });
 
   test('サーバーのタイムゾーンが違っても、日本時間を返す', async () => {

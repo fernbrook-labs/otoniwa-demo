@@ -35,6 +35,8 @@ async function start(): Promise<void> {
   for (const other of others) console.log(`同じネットワークの端末から開くとき: ${other}`);
 
   const stop = async () => {
+    // ブラウザは、要求を送らずに接続だけを開けておくことがある。残っていると close が終わらない
+    setTimeout(() => app.server.closeAllConnections(), 1_000);
     await app.close();
     db.close();
     process.exit(0);

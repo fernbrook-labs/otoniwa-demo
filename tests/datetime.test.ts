@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import {
   formatClock,
+  formatDate,
   isDate,
   isLocalDateTime,
   minutesBetween,
+  timesFrom,
   toDateTime,
 } from '../src/shared/datetime.ts';
 
@@ -64,6 +66,30 @@ test.each([
   ['10:00', '18:00', 480],
 ])('%s から %s までは%d分', (startTime, endTime, expected) => {
   expect(minutesBetween(startTime, endTime)).toBe(expected);
+});
+
+describe('時刻の一覧', () => {
+  test('終了の時刻は含まない', () => {
+    expect(timesFrom('10:00', '18:00', 60)).toEqual([
+      '10:00',
+      '11:00',
+      '12:00',
+      '13:00',
+      '14:00',
+      '15:00',
+      '16:00',
+      '17:00',
+    ]);
+    expect(timesFrom('09:30', '11:00', 30)).toEqual(['09:30', '10:00', '10:30']);
+  });
+});
+
+test.each([
+  ['2027-01-16', '2027年1月16日（土）'],
+  ['2027-12-31', '2027年12月31日（金）'],
+  ['2028-02-29', '2028年2月29日（火）'],
+])('日付 %s は「%s」と表示する', (date, expected) => {
+  expect(formatDate(date)).toBe(expected);
 });
 
 describe('時計の表示にする', () => {

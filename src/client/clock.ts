@@ -1,48 +1,52 @@
 import { useEffect, useState } from 'react';
 import type { ClockResponse } from '../shared/api.ts';
 import { toDateTime } from '../shared/datetime.ts';
+import { useApi } from './api.ts';
 
 const MINUTE = 60_000;
 const RETRY_DELAY = 5_000;
 
+export interface ServerClock {
+  /** サーバーの現在日時。分が変わるたびに更新する。取得できるまでは null */
+  now: string | null;
+  failed: boolean;
+  loading: boolean;
+  /** サーバーの時計に合わせ直す */
+  synchronize(): void;
+}
+
 /**
- * サーバーの現在日時。分が変わるたびに更新する。取得できるまでは null。
+ * サーバーの時計。取得に失敗したら、5秒後に取り直す。
  *
  * 端末の時計は、サーバーに尋ねてからの経過時間を測るためだけに使う。
  * 端末の日時やタイムゾーンがずれていても、表示は変わらない。
  */
-export function useServerNow(): string | null {
+export function useServerClock(): ServerClock {
+  const { data, failed, loading, reload } = useApi<ClockResponse>('/api/clock');
   const [now, setNow] = useState<string | null>(null);
 
   useEffect(() => {
-    let timer: number | undefined;
-    const controller = new AbortController();
-
-    const synchronize = async () => {
-      try {
-        const response = await fetch('/api/clock', { signal: controller.signal });
-        if (!response.ok) throw new Error(`時刻を取得できません: ${response.status}`);
-        const clock = (await response.json()) as ClockResponse;
-        if (controller.signal.aborted) return;
-        if (clock.fixed) setNow(clock.now);
-        else run(Date.parse(clock.now) - Date.now());
-      } catch {
-        if (!controller.signal.aborted) timer = window.setTimeout(synchronize, RETRY_DELAY);
-      }
-    };
-
-    const run = (offset: number) => {
+    if (!data) return;
+    if (data.fixed) {
+      setNow(data.now);
+      return;
+    }
+    const offset = Date.parse(data.now) - Date.now();
+    let timer: number;
+    const update = () => {
       const time = Date.now() + offset;
       setNow(toDateTime(time));
-      timer = window.setTimeout(run, MINUTE - (time % MINUTE), offset);
+      timer = window.setTimeout(update, MINUTE - (time % MINUTE));
     };
+    update();
+    return () => window.clearTimeout(timer);
+  }, [data]);
 
-    synchronize();
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, []);
+  useEffect(() => {
+    if (!failed || loading) return;
+    const timer = window.setTimeout(reload, RETRY_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [failed, loading, reload]);
 
-  return now;
+  return { now, failed, loading, synchronize: reload };
 }

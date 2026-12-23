@@ -1,0 +1,27 @@
+.notice {
+  display: grid;
+  justify-items: start;
+  gap: calc(2 * var(--space));
+  margin-top: calc(3 * var(--space));
+}
+
+/* すぐに終わる読み込みでは、文を出さない。画面を移るたびにちらつくのを避ける */
+.loading {
+  animation: appear 0s 0.3s both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+.retry {
+  min-height: 44px;
+  padding-inline: calc(2 * var(--space));
+  border: 1px solid var(--ink-sub);
+  border-radius: var(--radius);
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+}
