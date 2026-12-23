@@ -61,6 +61,7 @@ export interface Maintenance {
   endTime: string;
   reason: string;
   createdAt: string;
+  releasedAt: string | null;
 }
 
 /** GET /api/clock */
@@ -112,7 +113,7 @@ export interface AvailabilityResponse {
   rooms: AvailableRoom[];
 }
 
-/** 既にある予約を更新する要求に、必ず付ける項目。 */
+/** 既にある予約や整備を更新する要求に、必ず付ける項目。 */
 export interface ExpectedVersion {
   /** 画面が見ていた版。いまの版と違えば、競合になる */
   expectedVersion: number;
@@ -129,6 +130,22 @@ export interface ExpectedVersion {
  */
 export interface ReservationResponse {
   reservation: Reservation;
+}
+
+/** GET /api/maintenances?date= 解除したものを除き、開始時刻、室名の順 */
+export interface MaintenanceListResponse {
+  maintenances: Maintenance[];
+}
+
+/**
+ * 整備の1件。解除したものも読める。更新したあとの応答も、この形になる。
+ *
+ * GET /api/maintenances/{id}
+ * POST /api/maintenances 要求は MaintenanceInput
+ * POST /api/maintenances/{id}/release 要求は ExpectedVersion
+ */
+export interface MaintenanceResponse {
+  maintenance: Maintenance;
 }
 
 /** GET /api/operations/{確定操作の番号} */

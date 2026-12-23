@@ -12,6 +12,7 @@ import {
   isLocalDateTime,
   isReached,
   minutesBetween,
+  overlaps,
   timesFrom,
   toDateTime,
   weeksOf,
@@ -207,6 +208,20 @@ describe('時計の表示にする', () => {
   ])('%s は %s', (dateTime, expected) => {
     expect(formatClock(dateTime)).toBe(expected);
   });
+});
+
+test.each([
+  ['前半', '11:30', '12:30', true],
+  ['後半', '13:30', '14:30', true],
+  ['内側', '12:30', '13:30', true],
+  ['外側', '11:00', '15:00', true],
+  ['同じ枠', '12:00', '14:00', true],
+  ['直前', '11:00', '12:00', false],
+  ['直後', '14:00', '15:00', false],
+])('12:00〜14:00の%sの枠が、重なるか', (_name, startTime, endTime, expected) => {
+  const slot = { startTime: '12:00', endTime: '14:00' };
+  expect(overlaps({ startTime, endTime }, slot)).toBe(expected);
+  expect(overlaps(slot, { startTime, endTime })).toBe(expected);
 });
 
 test('時間帯を、年のない日付で始めて書く', () => {

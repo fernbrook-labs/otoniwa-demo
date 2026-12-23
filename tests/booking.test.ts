@@ -9,6 +9,7 @@ import {
   type ReservationDraft,
   START_TIMES,
 } from '../src/shared/booking.ts';
+import { MAINTENANCE_START_TIMES } from '../src/shared/maintenance.ts';
 
 const NOW = '2027-01-16T12:15:00+09:00';
 const CONDITIONS: BookingConditions = {
@@ -50,6 +51,14 @@ describe('最も早い開始時刻', () => {
     ['2027-01-17', '17:45:00', '10:00'],
   ])('%s を、1月16日 %s に選ぶ', (date, time, expected) => {
     expect(earliestStartTime(date, `2027-01-16T${time}+09:00`)).toBe(expected);
+  });
+
+  test('整備の時刻から選ぶときは、17:30までのものになる', () => {
+    const earliest = (time: string) =>
+      earliestStartTime('2027-01-16', `2027-01-16T${time}+09:00`, MAINTENANCE_START_TIMES);
+    expect(earliest('17:00:01')).toBe('17:30');
+    expect(earliest('17:30:00')).toBe('17:30');
+    expect(earliest('17:30:01')).toBeNull();
   });
 });
 

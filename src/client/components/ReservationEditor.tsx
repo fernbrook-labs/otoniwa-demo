@@ -3,7 +3,7 @@ import type { ReservationInput } from '../../shared/booking.ts';
 import { contentOf, hasChanges, toContent } from '../../shared/changes.ts';
 import { formatTimeRange } from '../../shared/datetime.ts';
 import { trimText } from '../../shared/text.ts';
-import { showLedger } from '../date.ts';
+import { showDay } from '../date.ts';
 import { showNotice } from '../notice.ts';
 import { completePanel } from '../router.tsx';
 import { OperationForm, type OperationFormProps } from './OperationForm.tsx';
@@ -52,7 +52,7 @@ export function showResult(
   now: string,
 ): void {
   completePanel(() => {
-    showLedger(reservation.date, now.slice(0, 10));
+    showDay('/', reservation.date, now.slice(0, 10));
     showNotice({
       title,
       details: [...prices, `${reservation.room}室`, formatTimeRange(reservation)],

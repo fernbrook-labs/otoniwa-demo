@@ -1,0 +1,14 @@
+.content {
+  margin-top: calc(2 * var(--space));
+}
+
+.empty {
+  padding-block: calc(6 * var(--space));
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .content {
+    margin-top: calc(4 * var(--space));
+  }
+}

@@ -1,4 +1,5 @@
 import { isDate } from '../shared/datetime.ts';
+import type { ScreenPath } from '../shared/screens.ts';
 import type { ServerClock } from './clock.ts';
 import { navigate, useSearch } from './router.tsx';
 
@@ -30,9 +31,10 @@ export function useSelectedDate(clock: ServerClock): SelectedDate {
   };
 }
 
-/** その日の予約台帳に移る。台帳の日付を変えるだけなら、履歴を増やさない。 */
-export function showLedger(date: string, today: string): void {
-  navigate(pathWithDate('/', date, today), { replace: window.location.pathname === '/' });
+/** その日の、予約台帳か整備枠の画面に移る。画面の日付を変えるだけなら、履歴を増やさない。 */
+export function showDay(pathname: ScreenPath, date: string, today: string): void {
+  const replace = window.location.pathname === pathname;
+  navigate(pathWithDate(pathname, date, today), { replace });
 }
 
 /** その日付を表示するURL。 */

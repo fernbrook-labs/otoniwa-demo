@@ -65,6 +65,13 @@ export interface TimeRange {
   endTime: string;
 }
 
+type Times = Pick<TimeRange, 'startTime' | 'endTime'>;
+
+/** 同じ日の2つの枠が重なるか。前の終わりと次の始まりが同じ時刻なら、重ならない。 */
+export function overlaps(a: Times, b: Times): boolean {
+  return a.startTime < b.endTime && b.startTime < a.endTime;
+}
+
 /** 開始から、終了の前までの時刻を、決まった分数おきに並べる。 */
 export function timesFrom(startTime: string, endTime: string, minutes: number): string[] {
   const times: string[] = [];

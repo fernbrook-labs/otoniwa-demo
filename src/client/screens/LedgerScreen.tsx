@@ -1,13 +1,10 @@
 import type { LedgerResponse } from '../../shared/api.ts';
 import { CLOSING_TIME, OPENING_TIME, SLOT_MINUTES } from '../../shared/hours.ts';
-import { useApi } from '../api.ts';
 import type { ServerClock } from '../clock.ts';
-import { AddReservationButton } from '../components/AddReservationButton.tsx';
-import { DateBar } from '../components/DateBar.tsx';
+import { AddButton } from '../components/AddButton.tsx';
+import { DayScreen } from '../components/DayScreen.tsx';
 import { EntryList } from '../components/EntryList.tsx';
-import { LoadNotice } from '../components/LoadNotice.tsx';
 import { Timetable } from '../components/Timetable.tsx';
-import { useSelectedDate } from '../date.ts';
 import { toEntries } from '../entries.ts';
 import { useIsWide } from '../media.ts';
 import { STATUS_NAMES } from '../status.ts';
@@ -15,28 +12,24 @@ import statusStyles from '../styles/status.module.css';
 import styles from './LedgerScreen.module.css';
 
 export function LedgerScreen({ clock }: { clock: ServerClock }) {
-  const { date, today, select } = useSelectedDate(clock);
-  const ledger = useApi<LedgerResponse>(date && `/api/ledger?date=${date}`);
-  const { data } = ledger;
-
   return (
-    <>
-      <h1 className="visually-hidden">予約台帳</h1>
-      <DateBar date={date} today={today} onSelect={select}>
-        <AddReservationButton id="add-reservation" date={date} />
-      </DateBar>
-      <div className={styles.content}>
-        {(!data || ledger.failed) && (
-          <LoadNotice
-            failed={date ? ledger.failed : clock.failed}
-            loading={date ? ledger.loading : clock.loading}
-            stale={data !== undefined}
-            onRetry={date ? ledger.reload : clock.synchronize}
-          />
-        )}
-        {data && <Ledger ledger={data} now={clock.now} />}
-      </div>
-    </>
+    <DayScreen<LedgerResponse>
+      title="予約台帳"
+      path="/api/ledger"
+      clock={clock}
+      action={(date) => <AddReservationButton id="add-reservation" date={date} />}
+      className={styles.content}
+    >
+      {(ledger) => <Ledger ledger={ledger} now={clock.now} />}
+    </DayScreen>
+  );
+}
+
+function AddReservationButton({ id, date }: { id: string; date: string | null }) {
+  return (
+    <AddButton id={id} panel={date ? { name: 'new-reservation', date } : null}>
+      予約を追加
+    </AddButton>
   );
 }
 
@@ -63,7 +56,7 @@ function Ledger({ ledger, now }: { ledger: LedgerResponse; now: string | null })
           </div>
         </>
       ) : entries.length > 0 ? (
-        <EntryList entries={entries} />
+        <EntryList label="予約と整備" entries={entries} />
       ) : (
         <div className={styles.empty}>
           <p>この日の予約・整備はありません</p>

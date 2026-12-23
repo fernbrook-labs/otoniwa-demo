@@ -34,6 +34,11 @@ export function reservationNotFound(): ApiError {
   return new ApiError('not_found', 'この番号の予約は見つかりません。');
 }
 
+/** その番号の整備がない。 */
+export function maintenanceNotFound(): ApiError {
+  return new ApiError('not_found', 'この整備は見つかりません。');
+}
+
 /** 枠の重なりか、古い画面からの操作。 */
 export function conflict(): ApiError {
   return new ApiError('conflict', '別の操作で予約状況が変わりました');

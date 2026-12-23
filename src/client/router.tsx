@@ -22,6 +22,18 @@ export type PanelState =
       startTime?: string;
       /** 入力を終えて、確認しているところか */
       isConfirming?: boolean;
+    }
+  | {
+      name: 'maintenance';
+      id: number;
+      /** 解除の確認をしているところか */
+      isConfirming?: boolean;
+    }
+  | {
+      name: 'new-maintenance';
+      date: string;
+      /** 入力を終えて、確認しているところか */
+      isConfirming?: boolean;
     };
 
 /** ブラウザの履歴に持つ内容。パネルを開いていなければ null。 */

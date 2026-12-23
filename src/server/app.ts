@@ -4,6 +4,8 @@ import {
   type AvailabilityResponse,
   type ClockResponse,
   type LedgerResponse,
+  type MaintenanceListResponse,
+  type MaintenanceResponse,
   type OperationResponse,
   PAYMENT_METHODS,
   type PaymentMethod,
@@ -22,6 +24,11 @@ import { checkCancellable, parseCancelReason } from '../shared/cancellation.ts';
 import { checkChangeable } from '../shared/changes.ts';
 import { checkCheckInable } from '../shared/check-in.ts';
 import { DATE_FORMAT_ERROR, isDate } from '../shared/datetime.ts';
+import {
+  checkReleasable,
+  type MaintenanceInput,
+  parseMaintenanceInput,
+} from '../shared/maintenance.ts';
 import { checkSettleable, PAYMENT_METHOD_ERROR } from '../shared/payment.ts';
 import { SCREENS } from '../shared/screens.ts';
 import { checkSearchConditions, type SearchConditions } from '../shared/search.ts';
@@ -29,8 +36,14 @@ import { trimText } from '../shared/text.ts';
 import { findAvailableRooms } from './availability.ts';
 import type { Clock } from './clock.ts';
 import type { Database } from './database.ts';
-import { ApiError, invalidInput } from './errors.ts';
+import { ApiError, conflict, invalidInput } from './errors.ts';
 import { readLedger } from './ledger.ts';
+import {
+  createMaintenance,
+  listMaintenances,
+  readMaintenance,
+  releaseMaintenance,
+} from './maintenances.ts';
 import { findResponse, runOnce } from './operations.ts';
 import {
   cancelReservation,
@@ -39,7 +52,7 @@ import {
   createReservation,
   findUnsettled,
   parseNumber,
-  readForUpdate,
+  readReservation,
   readReservationDetail,
   searchReservations,
   settleReservation,
@@ -55,6 +68,11 @@ interface AppOptions {
 /** 予約番号が入る経路。 */
 interface ByNumber {
   Params: { number: string };
+}
+
+/** 整備の id が入る経路。 */
+interface ById {
+  Params: { id: string };
 }
 
 export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance {
@@ -118,6 +136,37 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
     ),
   );
 
+  app.get(
+    '/api/maintenances',
+    (request): MaintenanceListResponse => ({
+      maintenances: listMaintenances(db, readDate(request.query)),
+    }),
+  );
+
+  app.get<ById>(
+    '/api/maintenances/:id',
+    (request): MaintenanceResponse => ({ maintenance: readMaintenance(db, request.params.id) }),
+  );
+
+  app.post(
+    '/api/maintenances',
+    (request): MaintenanceResponse =>
+      update(request, (now) => ({
+        maintenance: createMaintenance(db, readMaintenanceInput(request.body, now), now),
+      })),
+  );
+
+  app.post<ById>(
+    '/api/maintenances/:id/release',
+    (request): MaintenanceResponse =>
+      updateExisting(
+        request,
+        () => readMaintenance(db, request.params.id),
+        checkReleasable,
+        (maintenance, now) => ({ maintenance: releaseMaintenance(db, maintenance, now) }),
+      ),
+  );
+
   app.get<{ Params: { key: string } }>(
     '/api/operations/:key',
     (request): OperationResponse => ({ response: findResponse(db, request.params.key) }),
@@ -151,18 +200,34 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
     return runOnce(db, clock, { key, request: [request.url, request.body] }, work);
   }
 
-  /** 既にある予約を更新する。画面が見ていた版と違うか、check が理由を返せば、何もせずに拒否する。 */
+  /** 既にあるものを更新する。画面が見ていた版と違うか、check が理由を返せば、何もせずに拒否する。 */
+  function updateExisting<T extends { version: number }, R>(
+    request: FastifyRequest,
+    read: () => T,
+    check: (target: T, now: string) => string | null,
+    work: (target: T, now: string) => R,
+  ): R {
+    return update(request, (now) => {
+      const expectedVersion = readVersion(request.body);
+      const target = read();
+      if (target.version !== expectedVersion) throw conflict();
+      const reason = check(target, now);
+      if (reason) throw new ApiError('not_allowed', reason);
+      return work(target, now);
+    });
+  }
+
   function updateReservation(
     request: FastifyRequest<ByNumber>,
     check: (reservation: Reservation, now: string) => string | null,
     work: (reservation: Reservation, now: string) => Reservation,
   ): ReservationResponse {
-    return update(request, (now) => {
-      const reservation = readForUpdate(db, request.params.number, readVersion(request.body));
-      const reason = check(reservation, now);
-      if (reason) throw new ApiError('not_allowed', reason);
-      return { reservation: work(reservation, now) };
-    });
+    return updateExisting(
+      request,
+      () => readReservation(db, request.params.number),
+      check,
+      (reservation, now) => ({ reservation: work(reservation, now) }),
+    );
   }
 }
 
@@ -188,8 +253,8 @@ function badRequest(): ApiError {
 function readConditions(query: unknown, now: string): BookingConditions {
   const { date, startTime, durationMinutes, people } = query as Record<string, unknown>;
   const conditions = {
-    date: typeof date === 'string' ? date : '',
-    startTime: typeof startTime === 'string' ? startTime : '',
+    date: textOf(date),
+    startTime: textOf(startTime),
     durationMinutes: Number(durationMinutes),
     people: Number(people),
   };
@@ -224,25 +289,43 @@ function readObject(body: unknown): Record<string, unknown> {
 /** 登録や変更をする予約の内容。型の違う値は、検査で誤りになる。 */
 function readInput(body: unknown, now: string): ReservationInput {
   const values = readObject(body);
-  const text = (name: string) => (typeof values[name] === 'string' ? values[name] : '');
   const count = (name: string) => (typeof values[name] === 'number' ? values[name] : Number.NaN);
   const draft = {
-    date: text('date'),
-    startTime: text('startTime'),
+    date: textOf(values.date),
+    startTime: textOf(values.startTime),
     durationMinutes: count('durationMinutes'),
     people: count('people'),
-    room: text('room'),
-    groupName: text('groupName'),
-    memo: text('memo'),
+    room: textOf(values.room),
+    groupName: textOf(values.groupName),
+    memo: textOf(values.memo),
   };
   const { input, errors } = parseReservationInput(draft, now);
   if (errors) throw invalidInput(errors);
   return input;
 }
 
+/** 追加する整備の内容。型の違う値は、検査で誤りになる。 */
+function readMaintenanceInput(body: unknown, now: string): MaintenanceInput {
+  const { room, date, startTime, endTime, reason } = readObject(body);
+  const draft = {
+    room: textOf(room),
+    date: textOf(date),
+    startTime: textOf(startTime),
+    endTime: textOf(endTime),
+    reason: textOf(reason),
+  };
+  const { input, errors } = parseMaintenanceInput(draft, now);
+  if (errors) throw invalidInput(errors);
+  return input;
+}
+
+/** 文字列でない値は、省いたときと同じ空文字にする。 */
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 function readCancelReason(body: unknown): string {
-  const { reason: text } = readObject(body);
-  const { reason, error } = parseCancelReason(typeof text === 'string' ? text : '');
+  const { reason, error } = parseCancelReason(textOf(readObject(body).reason));
   if (error !== null) throw invalidInput({ reason: error });
   return reason;
 }

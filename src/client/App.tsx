@@ -3,6 +3,8 @@ import { SCREENS, type ScreenPath } from '../shared/screens.ts';
 import styles from './App.module.css';
 import { type ServerClock, useServerClock } from './clock.ts';
 import { Header } from './components/Header.tsx';
+import { MaintenancePanel } from './components/MaintenancePanel.tsx';
+import { NewMaintenancePanel } from './components/NewMaintenancePanel.tsx';
 import { NewReservationPanel } from './components/NewReservationPanel.tsx';
 import { Notice } from './components/Notice.tsx';
 import { ReservationPanel } from './components/ReservationPanel.tsx';
@@ -35,6 +37,8 @@ export function App() {
       </main>
       {panel?.name === 'reservation' && <ReservationPanel {...panel} clock={clock} />}
       {panel?.name === 'new-reservation' && <NewReservationPanel {...panel} clock={clock} />}
+      {panel?.name === 'maintenance' && <MaintenancePanel {...panel} clock={clock} />}
+      {panel?.name === 'new-maintenance' && <NewMaintenancePanel {...panel} clock={clock} />}
     </>
   );
 }

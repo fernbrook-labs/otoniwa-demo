@@ -16,9 +16,6 @@
   background: var(--status-background);
   color: var(--status-ink);
   text-align: left;
-}
-
-button.item {
   cursor: pointer;
 }
 

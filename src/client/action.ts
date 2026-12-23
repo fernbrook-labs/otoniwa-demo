@@ -1,7 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Reservation, ReservationDetailResponse, ReservationResponse } from '../shared/api.ts';
+import { focusTop } from './focus.ts';
 import { type Operation, useOperation } from './operation.ts';
 import type { ReservationAction } from './router.tsx';
+
+/**
+ * 詳細から始めた操作をやめて戻ったら、続きから操作できるようにする。結果が分からなかった操作が
+ * 反映されていれば見えるように、内容も取り直す。
+ *
+ * buttonId には、いまの操作を始めたボタンの id を渡す。詳細を表示している間は null にする。
+ */
+export function useReturnToDetail(buttonId: string | null, reload: () => void): void {
+  const previousId = useRef(buttonId);
+  useEffect(() => {
+    if (previousId.current && !buttonId) {
+      const button = document.getElementById(previousId.current);
+      if (button) button.focus();
+      else focusTop();
+      reload();
+    }
+    previousId.current = buttonId;
+  }, [buttonId, reload]);
+}
 
 /** 予約の詳細から始める操作の部品に渡すもの。 */
 export interface ReservationActionProps {

@@ -55,12 +55,12 @@ export type ReservationDraft = Omit<ReservationInput, 'room'> & { room: string |
 export type InputErrors = Partial<Record<keyof ReservationInput, string>>;
 
 /** その日に最も早く始められる時刻。空室があるかは見ない。残っていなければ null。 */
-export function earliestStartTime(date: string, now: string): string | null {
+export function earliestStartTime(date: string, now: string, times = START_TIMES): string | null {
   if (date !== now.slice(0, 10)) return OPENING_TIME;
-  return START_TIMES.find((time) => !isBefore(date, time, now)) ?? null;
+  return times.find((time) => !isBefore(date, time, now)) ?? null;
 }
 
-/** 利用日が正しくない理由。正しければ null。 */
+/** 予約や整備の日付が正しくない理由。正しければ null。 */
 export function checkBookingDate(date: string, now: string): string | null {
   if (!isDate(date)) return DATE_FORMAT_ERROR;
   const today = now.slice(0, 10);
@@ -70,7 +70,7 @@ export function checkBookingDate(date: string, now: string): string | null {
     return `過去の日付は選べません。${range}の日付に変えてください。`;
   }
   if (date > lastDate) {
-    return `選べるのは、${LAST_DAY}日後の${formatMonthDay(lastDate)}までです。利用日を変えてください。`;
+    return `選べるのは、${LAST_DAY}日後の${formatMonthDay(lastDate)}までです。日付を変えてください。`;
   }
   return null;
 }

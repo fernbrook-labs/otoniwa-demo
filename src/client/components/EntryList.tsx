@@ -4,10 +4,16 @@ import statusStyles from '../styles/status.module.css';
 import { EntryButton } from './EntryButton.tsx';
 import styles from './EntryList.module.css';
 
-/** スマートフォンの台帳。予約と整備を、開始時刻の順に縦に並べる。 */
-export function EntryList({ entries }: { entries: Entry[] }) {
+interface EntryListProps {
+  /** 何の一覧か */
+  label: string;
+  entries: Entry[];
+}
+
+/** スマートフォンの台帳と、整備の一覧。開始時刻の順に、縦に並べる。 */
+export function EntryList({ label, entries }: EntryListProps) {
   return (
-    <ol className={styles.list} aria-label="予約と整備">
+    <ol className={styles.list} aria-label={label}>
       {entries.map((entry) => (
         <li key={entry.key}>
           <EntryButton entry={entry} className={`${styles.item} ${statusStyles[entry.status]}`}>

@@ -54,6 +54,8 @@
 .error {
   color: var(--accent);
   font-size: var(--note);
+  /* 重なる予約の長い団体名も、途中で折り返して全部見せる */
+  overflow-wrap: anywhere;
 }
 
 .choices {

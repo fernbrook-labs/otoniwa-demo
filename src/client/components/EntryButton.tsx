@@ -10,13 +10,11 @@ interface EntryButtonProps {
   children: ReactNode;
 }
 
-/** 台帳の1件。予約は、押すと詳細を開くボタンにする。 */
+/** 台帳の1件。押すと、予約か整備の詳細を開く。 */
 export function EntryButton({ entry, className, children }: EntryButtonProps) {
-  const { key, room, startTime, endTime, name, status } = entry;
+  const { key, room, startTime, endTime, name, status, panel } = entry;
   // 変更した予約は、別の部屋や日付に移る
   const ref = useFocusFallback<HTMLButtonElement>();
-  if (status === 'maintenance') return <div className={className}>{children}</div>;
-
   return (
     <button
       ref={ref}
@@ -26,7 +24,7 @@ export function EntryButton({ entry, className, children }: EntryButtonProps) {
       aria-haspopup="dialog"
       // 短い枠では省く名称と、枠の位置で示している室も、読み上げでは伝える
       aria-label={`${startTime} – ${endTime} ${room}室 ${name} ${STATUS_NAMES[status]}`}
-      onClick={(event) => openPanel(event.currentTarget, { name: 'reservation', number: key })}
+      onClick={(event) => openPanel(event.currentTarget, panel)}
     >
       {children}
     </button>

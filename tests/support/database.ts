@@ -85,10 +85,7 @@ export function insertEvent(
 }
 
 /** 整備をSQLで直接入れて、idを返す。 */
-export function insertMaintenance(
-  db: Database,
-  values: Partial<Maintenance> & { releasedAt?: string } = {},
-): number {
+export function insertMaintenance(db: Database, values: Partial<Maintenance> = {}): number {
   const row = {
     room: 'A',
     date: '2027-01-16',

@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useEffect, useRef } from 'react';
+import type { ComponentType } from 'react';
 import type {
   Reservation,
   ReservationChanges,
@@ -11,15 +11,14 @@ import { checkCheckInable } from '../../shared/check-in.ts';
 import { formatClock, formatDateTime } from '../../shared/datetime.ts';
 import { checkSettleable, describePayment, PAYMENT_METHOD_NAMES } from '../../shared/payment.ts';
 import { formatPrice } from '../../shared/rooms.ts';
-import type { ReservationActionProps } from '../action.ts';
+import { type ReservationActionProps, useReturnToDetail } from '../action.ts';
 import { type ApiResult, useApi } from '../api.ts';
 import type { ServerClock } from '../clock.ts';
-import { focusTop, useFocusFallback } from '../focus.ts';
-import { advancePanel, type PanelState, type ReservationAction } from '../router.tsx';
+import type { ReservationAction } from '../router.tsx';
 import { STATUS_NAMES } from '../status.ts';
-import buttonStyles from '../styles/button.module.css';
 import detailStyles from '../styles/details.module.css';
 import statusStyles from '../styles/status.module.css';
+import { AdvanceButton } from './AdvanceButton.tsx';
 import { CancelReservation } from './CancelReservation.tsx';
 import { ChangedItem, ChangedItems } from './ChangedItems.tsx';
 import { ChangeReservation } from './ChangeReservation.tsx';
@@ -99,19 +98,7 @@ export function ReservationPanel(props: ReservationPanelProps) {
   const { number, action, isConfirming = false, clock } = props;
   const detail = useApi<ReservationDetailResponse>(`/api/reservations/${number}`);
   const { data, reload } = detail;
-
-  // 操作をやめて戻ったら、続きから操作できるようにする。結果が分からなかった操作が
-  // 反映されていれば見えるように、内容も取り直す
-  const previousAction = useRef(action);
-  useEffect(() => {
-    if (previousAction.current && !action) {
-      const button = document.getElementById(idOf(previousAction.current));
-      if (button) button.focus();
-      else focusTop();
-      reload();
-    }
-    previousAction.current = action;
-  }, [action, reload]);
+  useReturnToDetail(action ? idOf(action) : null, reload);
 
   const current = ACTIONS.find(({ name }) => name === action);
   return (
@@ -182,31 +169,6 @@ function Actions({ reservation, unsettled, now }: ReservationDetailResponse & { 
         </div>
       )}
     </>
-  );
-}
-
-interface AdvanceButtonProps {
-  id?: string;
-  isPrimary?: boolean | undefined;
-  /** 押したときに進む段階 */
-  to: PanelState;
-  children: ReactNode;
-}
-
-/** パネルの中の、次の段階に進むボタン。 */
-function AdvanceButton({ id, isPrimary, to, children }: AdvanceButtonProps) {
-  // 開いている間に、時刻やほかの端末の操作で、できなくなることがある
-  const ref = useFocusFallback<HTMLButtonElement>();
-  return (
-    <button
-      ref={ref}
-      type="button"
-      id={id}
-      className={isPrimary ? buttonStyles.primary : buttonStyles.outline}
-      onClick={() => advancePanel(to)}
-    >
-      {children}
-    </button>
   );
 }
 

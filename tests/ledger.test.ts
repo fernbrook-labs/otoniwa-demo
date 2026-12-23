@@ -89,6 +89,7 @@ describe('台帳の取得', () => {
           endTime: '15:30',
           reason: '機材点検',
           createdAt: '2027-01-15T12:00:00+09:00',
+          releasedAt: null,
         },
       ],
     });

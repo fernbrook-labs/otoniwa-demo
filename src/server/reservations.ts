@@ -102,11 +102,9 @@ export function findUnsettled(db: Database, room: RoomId): Reservation | null {
   return row ? toReservation(row) : null;
 }
 
-/** 更新する予約を読む。画面が見ていた版と違えば、競合にする。書き込みの中で呼ぶ。 */
-export function readForUpdate(db: Database, number: string, expectedVersion: number): Reservation {
-  const row = findRow(db, number);
-  if (row.version !== expectedVersion) throw conflict();
-  return toReservation(row);
+/** 予約の1件。number は、URLに書かれた文字のまま渡す。 */
+export function readReservation(db: Database, number: string): Reservation {
+  return toReservation(findRow(db, number));
 }
 
 function findRow(db: Database, number: string): ReservationRow {
@@ -139,7 +137,7 @@ export function createReservation(db: Database, input: ReservationInput, now: st
 /**
  * 予約を変更し、変更前と変更後の内容を履歴に残す。新しい枠がふさがっていれば、競合にする。
  *
- * ここから下の更新には、readForUpdate で読んだ予約を、同じ書き込みの中で渡す。
+ * ここから下の更新には、同じ書き込みの中で読んだ予約を渡す。
  */
 export function changeReservation(
   db: Database,

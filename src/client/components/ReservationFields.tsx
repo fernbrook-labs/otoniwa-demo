@@ -16,9 +16,9 @@ import {
 import { isBefore } from '../../shared/datetime.ts';
 import type { RoomId } from '../../shared/rooms.ts';
 import { type ApiResult, useApi } from '../api.ts';
+import fieldsStyles from '../styles/fields.module.css';
 import { DateField } from './DateField.tsx';
 import { FieldRow, SelectField, TextField } from './Field.tsx';
-import styles from './ReservationFields.module.css';
 import { RoomChoices } from './RoomChoices.tsx';
 
 /** 欄に初めから入れておく値。省いた項目は、決まった初期値にする。 */
@@ -122,7 +122,7 @@ export function ReservationFields({ form, errors, now, onChange }: ReservationFi
   const { date, startTime, durationMinutes, people, room, groupName, memo } = draft;
   return (
     <>
-      <div className={styles.fields}>
+      <div className={fieldsStyles.fields}>
         <DateField
           label="利用日"
           error={errors.date}
@@ -178,7 +178,7 @@ export function ReservationFields({ form, errors, now, onChange }: ReservationFi
         error={errors.room}
         onSelect={(value) => onChange({ room: value })}
       />
-      <div className={styles.fields}>
+      <div className={fieldsStyles.fields}>
         <TextField
           label={`団体名（必須・${GROUP_NAME_LENGTH}文字まで）`}
           error={errors.groupName}
