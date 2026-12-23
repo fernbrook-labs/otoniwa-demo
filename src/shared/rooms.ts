@@ -20,6 +20,12 @@ export function formatPrice(price: number): string {
   return `${price.toLocaleString('ja-JP')}円`;
 }
 
+/** 「＋800円」「−800円」「0円」 */
+export function formatDifference(difference: number): string {
+  const sign = difference > 0 ? '＋' : difference < 0 ? '−' : '';
+  return sign + formatPrice(Math.abs(difference));
+}
+
 /** 予約の料金（円）。予約は30分単位なので、必ず整数になる。 */
 export function priceOf(id: RoomId, minutes: number): number {
   return (roomOf(id).pricePer30Minutes * minutes) / 30;

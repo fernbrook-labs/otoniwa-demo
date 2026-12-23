@@ -19,7 +19,7 @@ export function fromQuery(query: string): SearchConditions {
     return isDate(date) ? date : '';
   };
   return {
-    keyword: params.get('keyword') ?? '',
+    keyword: trimText(params.get('keyword') ?? ''),
     from: dateOf('from'),
     to: dateOf('to'),
     status: RESERVATION_STATUSES.find((status) => status === params.get('status')) ?? '',

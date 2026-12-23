@@ -1,15 +1,8 @@
-import path from 'node:path';
-import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp } from '../src/server/app.ts';
-import { fixedClock } from '../src/server/clock.ts';
-import { type Database, openDatabase } from '../src/server/database.ts';
-import { resetEvaluationDatabase } from '../src/server/evaluation.ts';
 import type { AvailabilityResponse, ReservationDetailResponse } from '../src/shared/api.ts';
 import type { ReservationInput } from '../src/shared/booking.ts';
-import { dumpTables, insertReservation, makeTemporaryDir, removeDir } from './support/database.ts';
-
-const NOW = '2027-01-16T12:15:00+09:00';
+import { createKey, NOW, setUpEvaluation, type TestApp } from './support/app.ts';
+import { dumpTables, insertReservation } from './support/database.ts';
 
 /** T03の「夜風」 */
 const INPUT: ReservationInput = {
@@ -22,50 +15,19 @@ const INPUT: ReservationInput = {
   memo: '',
 };
 
-let dir: string;
-let db: Database;
-let app: FastifyInstance;
+const evaluation = setUpEvaluation();
+let app: TestApp;
 
-function openApp(now = NOW): { db: Database; app: FastifyInstance } {
-  const connection = openDatabase(path.join(dir, 'evaluation.db'), {
-    purpose: 'evaluation',
-    create: false,
-  });
-  return {
-    db: connection,
-    app: createApp({ clock: fixedClock(now), db: connection, clientDir: import.meta.dirname }),
-  };
-}
-
-// R0001からR0007までが入った、評価用のDB
 beforeEach(() => {
-  dir = makeTemporaryDir();
-  resetEvaluationDatabase(path.join(dir, 'evaluation.db'));
-  ({ db, app } = openApp());
+  app = evaluation.open();
 });
 
-afterEach(async () => {
+afterEach(() => {
   vi.restoreAllMocks();
-  await app.close();
-  db.close();
-  removeDir(dir);
 });
-
-let keyCount = 0;
-
-/** 確定操作の番号。呼ぶたびに違うものになる。 */
-function createKey(): string {
-  keyCount += 1;
-  return keyCount.toString(16).padStart(32, '0');
-}
 
 function post(changes: object = {}, key = createKey(), target = app) {
-  return target.inject({
-    method: 'POST',
-    url: '/api/reservations',
-    headers: { 'idempotency-key': key },
-    payload: { ...INPUT, ...changes },
-  });
+  return target.post('/api/reservations', { ...INPUT, ...changes }, key);
 }
 
 async function readDetail(number: string): Promise<ReservationDetailResponse> {
@@ -74,10 +36,10 @@ async function readDetail(number: string): Promise<ReservationDetailResponse> {
 
 /** 拒否され、DBに何も残らない。 */
 async function expectRejected(changes: object, status: number): Promise<{ fields?: object }> {
-  const before = dumpTables(db);
+  const before = dumpTables(app.db);
   const response = await post(changes);
   expect(response.statusCode).toBe(status);
-  expect(dumpTables(db)).toEqual(before);
+  expect(dumpTables(app.db)).toEqual(before);
   return response.json();
 }
 
@@ -203,33 +165,29 @@ describe('再送と、反映の確認', () => {
   test('T18 同じ番号の要求には、何も増やさずに最初の応答を返す', async () => {
     const key = createKey();
     const first = await post({}, key);
-    const before = dumpTables(db);
+    const before = dumpTables(app.db);
     const second = await post({}, key);
     expect(second.statusCode).toBe(200);
     expect(second.json()).toEqual(first.json());
-    expect(dumpTables(db)).toEqual(before);
+    expect(dumpTables(app.db)).toEqual(before);
     expect((await readDetail('R0008')).events).toHaveLength(1);
   });
 
   test('T18 同じ番号の要求が2つの接続から同時に届いても、1回だけ反映する', async () => {
     const key = createKey();
-    const other = openApp();
-    const [first, second] = await Promise.all([post({}, key), post({}, key, other.app)]);
+    const other = evaluation.open();
+    const [first, second] = await Promise.all([post({}, key), post({}, key, other)]);
     expect(first.json()).toMatchObject({ reservation: { number: 'R0008' } });
     expect(second.json()).toEqual(first.json());
-    expect(db.prepare('SELECT count(*) FROM reservations').pluck().get()).toBe(8);
-    await other.app.close();
-    other.db.close();
+    expect(app.db.prepare('SELECT count(*) FROM reservations').pluck().get()).toBe(8);
   });
 
   test('開始時刻を過ぎてから再送しても、最初の応答を返す', async () => {
     const key = createKey();
     const first = await post({}, key);
-    const later = openApp('2027-01-16T15:00:00+09:00');
-    const second = await post({}, key, later.app);
+    const later = evaluation.open('2027-01-16T15:00:00+09:00');
+    const second = await post({}, key, later);
     expect(second.json()).toEqual(first.json());
-    await later.app.close();
-    later.db.close();
   });
 
   test('反映された操作は最初の応答を、まだの操作は null を返す', async () => {
@@ -246,14 +204,14 @@ describe('再送と、反映の確認', () => {
   test('同じ番号を違う内容に使うと拒否し、何も増やさない', async () => {
     const key = createKey();
     await post({}, key);
-    const before = dumpTables(db);
+    const before = dumpTables(app.db);
     const response = await post({ room: 'B', durationMinutes: 60 }, key);
     expect(response.statusCode).toBe(400);
-    expect(dumpTables(db)).toEqual(before);
+    expect(dumpTables(app.db)).toEqual(before);
   });
 
   test.each([undefined, '', 'abc', '0'.repeat(33)])('番号が %j の要求は拒否する', async (key) => {
-    const before = dumpTables(db);
+    const before = dumpTables(app.db);
     const response = await app.inject({
       method: 'POST',
       url: '/api/reservations',
@@ -262,7 +220,7 @@ describe('再送と、反映の確認', () => {
     });
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ code: 'bad_request' });
-    expect(dumpTables(db)).toEqual(before);
+    expect(dumpTables(app.db)).toEqual(before);
   });
 
   test.each(['', 'null', '[]x', '"夜風"', '1'])('本文が %j の要求は拒否する', async (payload) => {
@@ -278,42 +236,37 @@ describe('再送と、反映の確認', () => {
 
 describe('同時の確定と、途中の失敗', () => {
   test('T12 同じ枠を2つの接続から同時に確定すると、1件だけ成立する', async () => {
-    const other = openApp();
-    const responses = await Promise.all([
-      post(),
-      post({ groupName: '朝霧' }, createKey(), other.app),
-    ]);
+    const other = evaluation.open();
+    const responses = await Promise.all([post(), post({ groupName: '朝霧' }, createKey(), other)]);
     expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
-    const count = db
+    const count = app.db
       .prepare("SELECT count(*) FROM reservations WHERE room = 'D' AND start_time = '13:00'")
       .pluck()
       .get();
     expect(count).toBe(1);
-    await other.app.close();
-    other.db.close();
   });
 
   test.each(['reservations', 'reservation_events', 'operations'])(
     '%s への保存に失敗すると何も残さず、同じ番号でやり直せる',
     async (table) => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      db.exec(`CREATE TRIGGER failure AFTER INSERT ON ${table}
+      app.db.exec(`CREATE TRIGGER failure AFTER INSERT ON ${table}
         BEGIN SELECT RAISE(ABORT, '試験のための失敗'); END`);
       const key = createKey();
-      const before = dumpTables(db);
+      const before = dumpTables(app.db);
       const failed = await post({}, key);
       expect(failed.statusCode).toBe(500);
       expect(failed.json()).toMatchObject({ code: 'server_error' });
-      expect(dumpTables(db)).toEqual(before);
+      expect(dumpTables(app.db)).toEqual(before);
 
-      db.exec('DROP TRIGGER failure');
+      app.db.exec('DROP TRIGGER failure');
       const response = await post({}, key);
       expect(response.json()).toMatchObject({ reservation: { number: 'R0008' } });
     },
   );
 
   test('キャンセルした予約があっても、番号は使い回さない', async () => {
-    insertReservation(db, { status: 'cancelled' });
+    insertReservation(app.db, { status: 'cancelled' });
     const response = await post();
     expect(response.json()).toMatchObject({ reservation: { number: 'R0009' } });
   });

@@ -1,15 +1,24 @@
+import { type ReactNode, useEffect, useRef } from 'react';
 import type {
   Reservation,
+  ReservationChanges,
   ReservationDetailResponse,
   ReservationEventType,
 } from '../../shared/api.ts';
+import { checkChangeable } from '../../shared/changes.ts';
 import { formatClock, formatDate, formatDateTime } from '../../shared/datetime.ts';
 import { PAYMENT_METHOD_NAMES } from '../../shared/payment.ts';
 import { formatPrice } from '../../shared/rooms.ts';
-import { useApi } from '../api.ts';
+import { type ApiResult, useApi } from '../api.ts';
+import type { ServerClock } from '../clock.ts';
+import { focusTop, useFocusFallback } from '../focus.ts';
+import { advancePanel, type ReservationAction } from '../router.tsx';
 import { STATUS_NAMES } from '../status.ts';
+import buttonStyles from '../styles/button.module.css';
 import detailStyles from '../styles/details.module.css';
 import statusStyles from '../styles/status.module.css';
+import { ChangedItem, ChangedItems } from './ChangedItems.tsx';
+import { ChangeReservation } from './ChangeReservation.tsx';
 import { LoadNotice } from './LoadNotice.tsx';
 import { Panel } from './Panel.tsx';
 import styles from './ReservationPanel.module.css';
@@ -22,25 +31,100 @@ const EVENT_NAMES: Record<ReservationEventType, string> = {
   settled: '精算',
 };
 
-/** 予約の詳細。内容と操作履歴を、開くたびにサーバーから読む。 */
-export function ReservationPanel({ number }: { number: string }) {
-  const { data, failed, loading, reload } = useApi<ReservationDetailResponse>(
-    `/api/reservations/${number}`,
-  );
+interface ReservationPanelProps {
+  number: string;
+  /** 詳細から始めた操作。なければ、詳細を表示する */
+  action?: ReservationAction;
+  /** 入力を終えて、確認しているところか */
+  isConfirming?: boolean;
+  clock: ServerClock;
+}
+
+/** 予約の詳細と、そこから始める操作。内容と操作履歴を、開くたびにサーバーから読む。 */
+export function ReservationPanel(props: ReservationPanelProps) {
+  const { number, action, isConfirming = false, clock } = props;
+  const detail = useApi<ReservationDetailResponse>(`/api/reservations/${number}`);
+  const { data, reload } = detail;
+
+  // 操作をやめて戻ったら、続きから操作できるようにする。結果が分からなかった操作が
+  // 反映されていれば見えるように、内容も取り直す
+  const previousAction = useRef(action);
+  useEffect(() => {
+    if (previousAction.current && !action) {
+      const button = document.getElementById(idOf(previousAction.current));
+      if (button) button.focus();
+      else focusTop();
+      reload();
+    }
+    previousAction.current = action;
+  }, [action, reload]);
 
   return (
-    <Panel title="予約の詳細">
+    <Panel title={!action ? '予約の詳細' : isConfirming ? '変更内容の確認' : '予約を変更'}>
+      {action && data && clock.now ? (
+        <ChangeReservation
+          reservation={data.reservation}
+          reload={reload}
+          isConfirming={isConfirming}
+          now={clock.now}
+        />
+      ) : (
+        <Detail {...detail} now={clock.now} />
+      )}
+    </Panel>
+  );
+}
+
+type DetailProps = ApiResult<ReservationDetailResponse> & { now: string | null };
+
+function Detail({ data, failed, loading, reload, now }: DetailProps) {
+  return (
+    <>
       {(!data || failed) && (
         <LoadNotice failed={failed} loading={loading} stale={data !== undefined} onRetry={reload} />
       )}
       {data && (
         <>
           <Fields reservation={data.reservation} />
+          {now && checkChangeable(data.reservation, now) === null && (
+            <div className={styles.actions}>
+              <ActionButton number={data.reservation.number} action="change">
+                変更
+              </ActionButton>
+            </div>
+          )}
           <History {...data} />
         </>
       )}
-    </Panel>
+    </>
   );
+}
+
+interface ActionButtonProps {
+  number: string;
+  action: ReservationAction;
+  children: ReactNode;
+}
+
+/** 詳細から操作を始めるボタン。 */
+function ActionButton({ number, action, children }: ActionButtonProps) {
+  // 開いている間に、時刻やほかの端末の操作で、できなくなることがある
+  const ref = useFocusFallback<HTMLButtonElement>();
+  return (
+    <button
+      ref={ref}
+      type="button"
+      id={idOf(action)}
+      className={buttonStyles.outline}
+      onClick={() => advancePanel({ name: 'reservation', number, action })}
+    >
+      {children}
+    </button>
+  );
+}
+
+function idOf(action: ReservationAction): string {
+  return `action-${action}`;
 }
 
 function Fields({ reservation }: { reservation: Reservation }) {
@@ -97,15 +181,32 @@ function History({ reservation, events }: ReservationDetailResponse) {
     <section className={styles.history}>
       <h3>操作履歴</h3>
       <ol aria-label="操作履歴">
-        {events.map(({ id, type, occurredAt }) => (
+        {events.map(({ id, type, occurredAt, changes }) => (
           <li key={id}>
             <span className={styles.occurredAt}>{formatClock(occurredAt)}</span>
             <span>{EVENT_NAMES[type]}</span>
             {type === 'settled' && <span>{describePayment(reservation)}</span>}
+            {changes && <Changes {...changes} />}
           </li>
         ))}
       </ol>
     </section>
+  );
+}
+
+/** 変更の履歴に添える、変わった項目の前後の値。 */
+function Changes({ before, after }: ReservationChanges) {
+  return (
+    <dl className={styles.changes}>
+      <ChangedItems before={before} after={after} />
+      {before.price !== after.price && (
+        <ChangedItem
+          name="料金"
+          before={formatPrice(before.price)}
+          after={formatPrice(after.price)}
+        />
+      )}
+    </dl>
   );
 }
 

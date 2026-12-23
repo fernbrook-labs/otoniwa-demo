@@ -60,10 +60,10 @@ describe('予約の詳細の取得', () => {
         cancelReason: null,
       },
       events: [
-        { id: expect.any(Number), type: 'created', occurredAt: '2027-01-15T12:00:00+09:00' },
-        { id: expect.any(Number), type: 'checked_in', occurredAt: '2027-01-16T10:00:00+09:00' },
-        { id: expect.any(Number), type: 'settled', occurredAt: '2027-01-16T11:30:00+09:00' },
-      ],
+        { type: 'created', occurredAt: '2027-01-15T12:00:00+09:00' },
+        { type: 'checked_in', occurredAt: '2027-01-16T10:00:00+09:00' },
+        { type: 'settled', occurredAt: '2027-01-16T11:30:00+09:00' },
+      ].map((event) => ({ ...event, id: expect.any(Number) })),
     });
   });
 
@@ -71,7 +71,7 @@ describe('予約の詳細の取得', () => {
     const id = insertReservation(db, { room: 'D' });
     for (const [type, occurredAt] of [
       ['cancelled', '2027-01-16T12:00:00+09:00'],
-      ['changed', '2027-01-16T09:00:00+09:00'],
+      ['settled', '2027-01-16T09:00:00+09:00'],
       ['checked_in', '2027-01-16T09:00:00+09:00'],
       ['created', '2027-01-15T12:00:00+09:00'],
     ] as const) {
@@ -80,7 +80,7 @@ describe('予約の詳細の取得', () => {
     const { events } = (await getDetail('R0008')).json<ReservationDetailResponse>();
     expect(events.map(({ type }) => type)).toEqual([
       'created',
-      'changed',
+      'settled',
       'checked_in',
       'cancelled',
     ]);

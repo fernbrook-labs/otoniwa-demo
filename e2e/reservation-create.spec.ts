@@ -1,9 +1,21 @@
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Database } from '../src/server/database.ts';
 import { insertReservation } from '../tests/support/database.ts';
-import { stopTimers } from './support/clock.ts';
+import { pauseAnimations, stopTimers } from './support/clock.ts';
+import {
+  alertOf,
+  CONFLICT,
+  checkButtonOf,
+  holdResponse,
+  loseResponse,
+  NOT_APPLIED,
+  noticeOf,
+  OUTDATED,
+  refetchButtonOf,
+  UNKNOWN,
+} from './support/confirmation.ts';
 import { tabTo } from './support/keyboard.ts';
-import { expectNoHorizontalScroll, expectTouchable } from './support/layout.ts';
+import { expectFits, expectNoHorizontalScroll, expectTouchable } from './support/layout.ts';
 import {
   addButtonOf,
   expectConditions,
@@ -20,15 +32,8 @@ import { expect, test } from './support/test.ts';
 const DESKTOP = { width: 1440, height: 840 };
 const MOBILE = { width: 390, height: 844 };
 
-const CONFLICT = '別の操作で予約状況が変わりました';
-const UNKNOWN = '結果を確認できません。最新の状態を確認してください';
-const OUTDATED = '入力を直す前の内容です。';
-const NOT_APPLIED = 'この操作は、まだ反映されていません。もう一度確定してください。';
-
 const confirmationOf = (page: Page) => page.getByRole('dialog', { name: '予約内容の確認' });
 const submitOf = (page: Page) => confirmationOf(page).getByRole('button', { name: '予約を確定' });
-const noticeOf = (page: Page) => page.getByRole('main').getByRole('status').first();
-const alertOf = (page: Page) => page.getByRole('dialog').getByRole('alert');
 
 /** 予約を追加するパネルに入力し、確認まで進む。 */
 async function proceed(page: Page, input = YOKAZE): Promise<Locator> {
@@ -109,7 +114,7 @@ test.describe('T03 予約の登録', () => {
     await expectRegistered(page, 'R0008', '2,000円');
     await expect(page).toHaveURL('/?date=2027-02-15');
     await expect(page.getByText('予約 1 件')).toBeVisible();
-    // 登録に使った画面は、「戻る」にも「進む」にも残らない
+    // 登録に使った画面には、「戻る」で戻れない
     await page.goBack();
     await expect(page).not.toHaveURL('/?date=2027-02-15');
   });
@@ -365,18 +370,12 @@ test.describe('入力と確認の行き来', () => {
   });
 
   test.describe('続けて2回押したとき', () => {
-    /** 押しても反応しない0.5秒を、resume を呼ぶまで止めておく。 */
-    async function pauseAnimations(page: Page): Promise<{ resume: () => Promise<unknown> }> {
-      const style = await page.addStyleTag({
-        content: '*, ::before { animation-play-state: paused !important; }',
-      });
-      return { resume: () => style.evaluate((element) => (element as HTMLElement).remove()) };
-    }
-
     test('確かめる前に確定しない', async ({ page, db }) => {
       await page.goto('/');
+      const panel = await openPanel(page);
+      await fill(panel, YOKAZE);
       const { resume } = await pauseAnimations(page);
-      await proceed(page);
+      await panel.getByRole('button', { name: '確認へ進む' }).click();
       await submitOf(page).click({ force: true });
       await page.evaluate(() => fetch('/api/clock').then((response) => response.text()));
       expect(countRows(db)).toEqual([7, 7]);
@@ -398,6 +397,21 @@ test.describe('入力と確認の行き来', () => {
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await resume();
       await slot.click();
+      await expect(panelOf(page)).toBeVisible();
+    });
+
+    test('Enterで登録したあとの2回目のEnterで、次のパネルを開かない', async ({ page }) => {
+      await stopTimers(page);
+      await page.goto('/');
+      await proceed(page);
+      await submitOf(page).press('Enter');
+      await expectRegistered(page);
+      await expect(addButtonOf(page)).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expectRegistered(page);
+      await page.clock.runFor(500);
+      await page.keyboard.press('Enter');
       await expect(panelOf(page)).toBeVisible();
     });
   });
@@ -429,9 +443,9 @@ test.describe('競合', () => {
     const loser = lost.indexOf(true);
     const [failed, succeeded] = loser === 0 ? [page, other] : [other, page];
 
-    await expect(alertOf(failed)).toContainText(CONFLICT);
+    await expect(alertOf(failed)).toHaveText(CONFLICT);
     await expect(submitOf(failed)).toBeDisabled();
-    await alertOf(failed).getByRole('button', { name: '最新の状態を再取得' }).click();
+    await refetchButtonOf(failed).click();
     const panel = panelOf(failed);
     await expect(panel.getByRole('status')).toHaveText(
       '1月16日（土）13:00 – 14:30条件に合う空室がありません',
@@ -459,7 +473,7 @@ test.describe('競合', () => {
     await searched;
     await expect(confirmationOf(page).getByRole('definition').nth(1)).toHaveText('A室');
     await submitOf(page).click();
-    await expect(alertOf(page)).toContainText(CONFLICT);
+    await expect(alertOf(page)).toHaveText(CONFLICT);
     await confirmationOf(page).getByRole('button', { name: '戻る' }).click();
     const panel = panelOf(page);
     await expect(panel.getByRole('status')).toContainText('A室は、この条件では選べません');
@@ -472,11 +486,6 @@ test.describe('競合', () => {
 });
 
 test.describe('結果が分からないとき', () => {
-  const loseResponse = async (route: Route) => {
-    await route.fetch();
-    await route.abort();
-  };
-
   test('T18 応答だけが失われたあと、状態を確認すると、登録できたことが分かる', async ({
     page,
     db,
@@ -485,9 +494,9 @@ test.describe('結果が分からないとき', () => {
     await proceed(page);
     await page.route('**/api/reservations', loseResponse);
     await submitOf(page).click();
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
     expect(countRows(db)).toEqual([8, 8]);
-    await alertOf(page).getByRole('button', { name: '最新の状態を確認' }).click();
+    await checkButtonOf(page).click();
     await expectRegistered(page);
     await expect(page.getByText('予約 8 件')).toBeVisible();
     expect(countRows(db)).toEqual([8, 8]);
@@ -498,7 +507,7 @@ test.describe('結果が分からないとき', () => {
     await proceed(page);
     await page.route('**/api/reservations', loseResponse, { times: 1 });
     await submitOf(page).click();
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
     await submitOf(page).click();
     await expectRegistered(page);
     expect(countRows(db)).toEqual([8, 8]);
@@ -512,21 +521,50 @@ test.describe('結果が分からないとき', () => {
     await proceed(page);
     await page.route('**/api/reservations', loseResponse, { times: 1 });
     await submitOf(page).click();
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
     await page.goBack();
     // 結果が分かるまでは、入力の画面でも案内を続ける
     const panel = panelOf(page);
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
     await fill(panel, { groupName: '朝霧' });
     await panel.getByRole('button', { name: '確認へ進む' }).click();
     await submitOf(page).click();
-    await expect(alertOf(page)).toContainText(UNKNOWN);
-    await alertOf(page).getByRole('button', { name: '最新の状態を確認' }).click();
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
+    await checkButtonOf(page).click();
     await expect(noticeOf(page)).toHaveText(
       `R0008を登録しました料金 5,400円D室1月16日（土）13:00 – 14:30${OUTDATED}`,
     );
     await expect(page.getByRole('main').getByRole('button', { name: '夜風' })).toBeVisible();
     expect(countRows(db)).toEqual([8, 8]);
+  });
+
+  test('状態を確かめている間は、案内とフォーカスを残し、確定させない', async ({ page }) => {
+    await page.goto('/');
+    const confirmation = await proceed(page);
+    await page.route('**/api/reservations', loseResponse);
+    await submitOf(page).click();
+    const { release } = await holdResponse(page, '**/api/operations/*');
+    await checkButtonOf(page).click();
+    await expect(confirmation.getByRole('button', { name: '確認しています…' })).toBeFocused();
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
+    await expect(submitOf(page)).toBeDisabled();
+    release();
+    await expectRegistered(page);
+  });
+
+  test('状態を確かめている間に入力を直しても、直す前の内容だったことを知らせる', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await proceed(page);
+    await page.route('**/api/reservations', loseResponse);
+    await submitOf(page).click();
+    await confirmationOf(page).getByRole('button', { name: '戻る' }).click();
+    const { release } = await holdResponse(page, '**/api/operations/*');
+    await checkButtonOf(page).click();
+    await fill(panelOf(page), { groupName: '朝霧' });
+    release();
+    await expect(noticeOf(page)).toHaveText(new RegExp(`^R0008を登録しました.*${OUTDATED}$`));
   });
 
   test('届いていなければ、まだ登録されていないことを知らせ、もう一度確定できる', async ({
@@ -537,14 +575,15 @@ test.describe('結果が分からないとき', () => {
     const confirmation = await proceed(page);
     await page.route('**/api/reservations', (route) => route.abort());
     await submitOf(page).click();
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
     // 確認にも失敗したら、同じ案内のまま、もう一度試せる
     await page.route('**/api/operations/*', (route) => route.abort());
-    const check = alertOf(page).getByRole('button', { name: '最新の状態を確認' });
-    await check.click();
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await checkButtonOf(page).click();
+    await expect(checkButtonOf(page)).toBeEnabled();
+    await expect(checkButtonOf(page)).toBeFocused();
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
     await page.unroute('**/api/operations/*');
-    await check.click();
+    await checkButtonOf(page).click();
     await expect(alertOf(page)).toHaveText(NOT_APPLIED);
     expect(countRows(db)).toEqual([7, 7]);
 
@@ -568,13 +607,13 @@ test.describe('結果が分からないとき', () => {
     await page.clock.runFor(9_900);
     await expect(alertOf(page)).toHaveCount(0);
     await page.clock.runFor(100);
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
 
     await page.route('**/api/reservations', (route) =>
       route.fulfill({ status: 500, json: { code: 'server_error', message: '' } }),
     );
     await submitOf(page).click();
-    await expect(alertOf(page)).toContainText(UNKNOWN);
+    await expect(alertOf(page)).toHaveText(UNKNOWN);
   });
 });
 
@@ -631,15 +670,6 @@ test('T15 幅360pxで、40文字の団体名を登録しても、どの画面も
   await expect(page.getByRole('main').getByText(groupName)).toBeVisible();
   await expectNoHorizontalScroll(page, 360);
 });
-
-/** パネルの中身が、横にはみ出していない。 */
-async function expectFits(panel: Locator): Promise<void> {
-  const [scrollWidth, clientWidth] = await panel.evaluate((element) => [
-    element.scrollWidth,
-    element.clientWidth,
-  ]);
-  expect(scrollWidth).toBe(clientWidth);
-}
 
 test('キーボードだけで、予約の追加から確定まで進められる', async ({ page }) => {
   await page.goto('/');

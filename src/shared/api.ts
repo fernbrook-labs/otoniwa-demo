@@ -28,6 +28,18 @@ export interface Reservation {
   cancelReason: string | null;
 }
 
+/** 変更できる項目と、それで決まる終了時刻と料金。 */
+export type ReservationContent = Pick<
+  Reservation,
+  'date' | 'startTime' | 'endTime' | 'room' | 'people' | 'groupName' | 'memo' | 'price'
+>;
+
+/** 変更する前と、したあとの内容。変わらなかった項目も入れる。 */
+export interface ReservationChanges {
+  before: ReservationContent;
+  after: ReservationContent;
+}
+
 export type ReservationEventType = 'created' | 'changed' | 'cancelled' | 'checked_in' | 'settled';
 
 /** 予約の操作履歴の1件。 */
@@ -35,6 +47,8 @@ export interface ReservationEvent {
   id: number;
   type: ReservationEventType;
   occurredAt: string;
+  /** 変更のときだけある */
+  changes?: ReservationChanges;
 }
 
 export interface Maintenance {
@@ -86,12 +100,27 @@ export interface AvailableRoom {
   price: number;
 }
 
-/** GET /api/availability?date=&startTime=&durationMinutes=&people= 空室は、料金、室名の順 */
+/**
+ * GET /api/availability?date=&startTime=&durationMinutes=&people= 空室は、料金、室名の順
+ *
+ * excluding に予約番号を付けると、その予約の枠を空いているとみなす。変更するときに使う。
+ */
 export interface AvailabilityResponse {
   rooms: AvailableRoom[];
 }
 
-/** POST /api/reservations 要求は ReservationInput */
+/** 既にある予約を更新する要求に、必ず付ける項目。 */
+export interface ExpectedVersion {
+  /** 画面が見ていた版。いまの版と違えば、競合になる */
+  expectedVersion: number;
+}
+
+/**
+ * 更新したあとの予約。
+ *
+ * POST /api/reservations 要求は ReservationInput
+ * POST /api/reservations/{予約番号}/change 要求は ReservationInput と ExpectedVersion
+ */
 export interface ReservationResponse {
   reservation: Reservation;
 }

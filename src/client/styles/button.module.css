@@ -27,6 +27,7 @@
 }
 
 .outline:disabled,
+.outline[aria-disabled="true"],
 .primary[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;

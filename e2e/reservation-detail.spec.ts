@@ -1,39 +1,20 @@
 import type { Locator, Page } from '@playwright/test';
 import { insertEvent, insertReservation } from '../tests/support/database.ts';
 import { boxOf, expectTouchable } from './support/layout.ts';
+import {
+  entryOf,
+  fieldOf,
+  fieldsOf,
+  historyOf,
+  openDetail,
+  detailOf as panelOf,
+} from './support/reservation-detail.ts';
 import { expect, test } from './support/test.ts';
 
 const DESKTOP = { width: 1440, height: 840 };
 const MOBILE = { width: 390, height: 844 };
 
-const panelOf = (page: Page) => page.getByRole('dialog', { name: '予約の詳細' });
 const closeButtonOf = (page: Page) => panelOf(page).getByRole('button', { name: '閉じる' });
-const historyOf = (page: Page) => panelOf(page).getByRole('list', { name: '操作履歴' });
-
-/** 台帳にある、その団体の予約。 */
-function entryOf(page: Page, groupName: string): Locator {
-  return page.getByRole('main').getByRole('button', { name: groupName });
-}
-
-/** 台帳の予約を押して、詳細を開く。 */
-async function openDetail(page: Page, groupName: string): Promise<Locator> {
-  await entryOf(page, groupName).click();
-  const panel = panelOf(page);
-  await expect(panel.getByRole('heading', { name: '操作履歴' })).toBeVisible();
-  return panel;
-}
-
-/** 詳細の項目を、上から順に並べたもの。 */
-async function fieldsOf(panel: Locator): Promise<string[][]> {
-  const names = await panel.getByRole('term').allTextContents();
-  const values = await panel.getByRole('definition').allTextContents();
-  expect(values).toHaveLength(names.length);
-  return names.map((name, index) => [name, values[index] ?? '']);
-}
-
-function fieldOf(panel: Locator, name: string): Locator {
-  return panel.getByRole('term').filter({ hasText: name }).locator('+ dd');
-}
 
 for (const viewport of [DESKTOP, MOBILE]) {
   test(`幅${viewport.width}pxで、精算済の予約の内容と操作履歴を表示する`, async ({ page }) => {

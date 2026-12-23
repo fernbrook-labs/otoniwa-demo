@@ -5,6 +5,7 @@ import type {
   ClockResponse,
   LedgerResponse,
   OperationResponse,
+  Reservation,
   ReservationDetailResponse,
   ReservationResponse,
   ReservationSearchResponse,
@@ -15,6 +16,7 @@ import {
   parseReservationInput,
   type ReservationInput,
 } from '../shared/booking.ts';
+import { checkChangeable } from '../shared/changes.ts';
 import { DATE_FORMAT_ERROR, isDate } from '../shared/datetime.ts';
 import { SCREENS } from '../shared/screens.ts';
 import { checkSearchConditions, type SearchConditions } from '../shared/search.ts';
@@ -25,13 +27,25 @@ import type { Database } from './database.ts';
 import { ApiError, invalidInput } from './errors.ts';
 import { readLedger } from './ledger.ts';
 import { findResponse, runOnce } from './operations.ts';
-import { createReservation, readReservationDetail, searchReservations } from './reservations.ts';
+import {
+  changeReservation,
+  createReservation,
+  parseNumber,
+  readForUpdate,
+  readReservationDetail,
+  searchReservations,
+} from './reservations.ts';
 
 interface AppOptions {
   clock: Clock;
   db: Database;
   /** ビルドした画面のフォルダー */
   clientDir: string;
+}
+
+/** 予約番号が入る経路。 */
+interface ByNumber {
+  Params: { number: string };
 }
 
 export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance {
@@ -46,7 +60,7 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
 
   app.get('/api/availability', (request): AvailabilityResponse => {
     const conditions = readConditions(request.query, clock.now());
-    return { rooms: findAvailableRooms(db, conditions) };
+    return { rooms: findAvailableRooms(db, conditions, readExcluding(request.query)) };
   });
 
   app.get(
@@ -56,13 +70,9 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
     }),
   );
 
-  app.get<{ Params: { number: string } }>(
+  app.get<ByNumber>(
     '/api/reservations/:number',
-    (request): ReservationDetailResponse => {
-      const detail = readReservationDetail(db, request.params.number);
-      if (!detail) throw new ApiError('not_found', 'この番号の予約は見つかりません。');
-      return detail;
-    },
+    (request): ReservationDetailResponse => readReservationDetail(db, request.params.number),
   );
 
   app.post(
@@ -71,6 +81,12 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
       update(request, (now) => ({
         reservation: createReservation(db, readInput(request.body, now), now),
       })),
+  );
+
+  app.post<ByNumber>('/api/reservations/:number/change', (request) =>
+    updateReservation(request, checkChangeable, (reservation, now) =>
+      changeReservation(db, reservation, readInput(request.body, now), now),
+    ),
   );
 
   app.get<{ Params: { key: string } }>(
@@ -104,6 +120,20 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
     const key = request.headers['idempotency-key'];
     if (typeof key !== 'string' || !/^[0-9a-f]{32}$/.test(key)) throw badRequest();
     return runOnce(db, clock, { key, request: [request.url, request.body] }, work);
+  }
+
+  /** 既にある予約を更新する。画面が見ていた版と違うか、check が理由を返せば、何もせずに拒否する。 */
+  function updateReservation(
+    request: FastifyRequest<ByNumber>,
+    check: (reservation: Reservation, now: string) => string | null,
+    work: (reservation: Reservation, now: string) => Reservation,
+  ): ReservationResponse {
+    return update(request, (now) => {
+      const reservation = readForUpdate(db, request.params.number, readVersion(request.body));
+      const reason = check(reservation, now);
+      if (reason) throw new ApiError('not_allowed', reason);
+      return { reservation: work(reservation, now) };
+    });
   }
 }
 
@@ -139,10 +169,32 @@ function readConditions(query: unknown, now: string): BookingConditions {
   return conditions;
 }
 
-/** 登録する予約の内容。型の違う値は、検査で誤りになる。 */
-function readInput(body: unknown, now: string): ReservationInput {
+/** 空いているとみなす予約の id。指定がなければ null。 */
+function readExcluding(query: unknown): number | null {
+  const { excluding } = query as Record<string, unknown>;
+  if (excluding === undefined) return null;
+  const id = typeof excluding === 'string' ? parseNumber(excluding) : null;
+  if (id === null) throw badRequest();
+  return id;
+}
+
+/** 画面が見ていた、予約や整備の版。 */
+function readVersion(body: unknown): number {
+  const { expectedVersion } = readObject(body);
+  if (typeof expectedVersion !== 'number' || !Number.isInteger(expectedVersion)) {
+    throw badRequest();
+  }
+  return expectedVersion;
+}
+
+function readObject(body: unknown): Record<string, unknown> {
   if (typeof body !== 'object' || body === null) throw badRequest();
-  const values = body as Record<string, unknown>;
+  return body as Record<string, unknown>;
+}
+
+/** 登録や変更をする予約の内容。型の違う値は、検査で誤りになる。 */
+function readInput(body: unknown, now: string): ReservationInput {
+  const values = readObject(body);
   const text = (name: string) => (typeof values[name] === 'string' ? values[name] : '');
   const count = (name: string) => (typeof values[name] === 'number' ? values[name] : Number.NaN);
   const draft = {

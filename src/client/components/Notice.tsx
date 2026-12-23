@@ -1,4 +1,4 @@
-import { focusMain } from '../focus.ts';
+import { focusTop } from '../focus.ts';
 import { showNotice, useNotice } from '../notice.ts';
 import buttonStyles from '../styles/button.module.css';
 import styles from './Notice.module.css';
@@ -25,7 +25,7 @@ export function Notice() {
           type="button"
           className={buttonStyles.outline}
           onClick={() => {
-            focusMain();
+            focusTop();
             showNotice(null);
           }}
         >

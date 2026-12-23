@@ -1,6 +1,6 @@
 import { type ReactNode, type SyntheticEvent, useLayoutEffect, useRef } from 'react';
 import { refresh } from '../api.ts';
-import { focusMain } from '../focus.ts';
+import { focusTop } from '../focus.ts';
 import {
   closePanel,
   goBackInPanel,
@@ -41,7 +41,7 @@ export function Panel({ title, children }: PanelProps) {
       // キャンセルなどでボタンがなくなっていれば、画面の先頭に戻す
       const opener = openerId ? document.getElementById(openerId) : null;
       if (opener) opener.focus();
-      else focusMain();
+      else focusTop();
       // 開いている間に、自分かほかの端末の操作で変わったかもしれない
       refresh();
     };
@@ -49,18 +49,18 @@ export function Panel({ title, children }: PanelProps) {
 
   // Esc と、スマートフォンの「戻る」で起きる。表示を変えるのは、履歴が戻ってからにする
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
-    // React は、中に置いたカレンダーの cancel もここへ伝える
-    if (event.target !== event.currentTarget) return;
+    // React は、中に置いたカレンダーの cancel もここへ伝える。止められなければ、続けて起きる
+    // close で扱う
+    if (event.target !== event.currentTarget || !event.cancelable) return;
     event.preventDefault();
     goBackInPanel();
   };
 
-  // 続けて Esc を押したときなど、ブラウザが止めさせずに閉じた場合にも、履歴を合わせる
+  // 続けて Esc を押すと、ブラウザは止めさせずに閉じる。戻るのは1段階だけなので、開き直す
   const handleClose = (event: SyntheticEvent<HTMLDialogElement>) => {
     const dialog = event.currentTarget;
     if (event.target !== dialog || dialog.open) return;
-    closePanel();
-    // 確定の結果を待っているときと、前の段階に戻っている途中は、閉じない
+    goBackInPanel();
     if (!isPanelClosing()) dialog.showModal();
   };
 

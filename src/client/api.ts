@@ -36,8 +36,8 @@ interface ApiState<T> {
 }
 
 export interface ApiResult<T> extends ApiState<T> {
-  /** 読み直す */
-  reload: () => void;
+  /** 読み直す。読めたら内容を、失敗したか、途中で次の読み込みが始まったら null を返す */
+  reload: () => Promise<T | null>;
 }
 
 const INITIAL: ApiState<never> = { failed: false, loading: true };
@@ -59,9 +59,9 @@ export function useApi<T>(path: string | null): ApiResult<T> {
   const [state, setState] = useState<ApiState<T> & { path: string | null }>({ ...INITIAL, path });
   const request = useRef<AbortController>(null);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     request.current?.abort();
-    if (path === null) return;
+    if (path === null) return null;
     const controller = new AbortController();
     request.current = controller;
     setState((previous) => ({
@@ -69,15 +69,11 @@ export function useApi<T>(path: string | null): ApiResult<T> {
       path,
       loading: true,
     }));
-    getJson<T>(path, controller.signal).then(
-      (data) => {
-        if (!controller.signal.aborted) setState({ path, data, failed: false, loading: false });
-      },
-      () => {
-        if (controller.signal.aborted) return;
-        setState((previous) => ({ ...previous, failed: true, loading: false }));
-      },
-    );
+    const data = await getJson<T>(path, controller.signal).catch(() => null);
+    if (controller.signal.aborted) return null;
+    if (data) setState({ path, data, failed: false, loading: false });
+    else setState((previous) => ({ ...previous, failed: true, loading: false }));
+    return data;
   }, [path]);
 
   useEffect(() => {

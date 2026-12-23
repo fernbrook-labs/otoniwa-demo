@@ -33,7 +33,7 @@ export function App() {
         <Notice />
         <Screen clock={clock} />
       </main>
-      {panel?.name === 'reservation' && <ReservationPanel number={panel.number} />}
+      {panel?.name === 'reservation' && <ReservationPanel {...panel} clock={clock} />}
       {panel?.name === 'new-reservation' && <NewReservationPanel {...panel} clock={clock} />}
     </>
   );

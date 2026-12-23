@@ -29,3 +29,12 @@ export async function expectTouchable(control: Locator): Promise<void> {
   expect(width).toBeGreaterThanOrEqual(44);
   expect(height).toBeGreaterThanOrEqual(44);
 }
+
+/** パネルの中身が、横にはみ出していない。 */
+export async function expectFits(panel: Locator): Promise<void> {
+  const [scrollWidth, clientWidth] = await panel.evaluate((element) => [
+    element.scrollWidth,
+    element.clientWidth,
+  ]);
+  expect(scrollWidth).toBe(clientWidth);
+}

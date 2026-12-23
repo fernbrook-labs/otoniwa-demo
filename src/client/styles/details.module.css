@@ -30,3 +30,8 @@
 .multiline {
   white-space: pre-wrap;
 }
+
+/* 確認の画面の料金 */
+.price {
+  font-weight: 700;
+}

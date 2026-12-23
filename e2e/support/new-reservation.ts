@@ -21,7 +21,7 @@ export interface Conditions {
   people?: string;
 }
 
-interface Input extends Conditions {
+export interface Input extends Conditions {
   room?: string;
   groupName?: string;
   memo?: string;

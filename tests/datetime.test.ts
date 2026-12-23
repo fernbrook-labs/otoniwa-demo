@@ -9,6 +9,7 @@ import {
   isBefore,
   isDate,
   isLocalDateTime,
+  isReached,
   minutesBetween,
   timesFrom,
   toDateTime,
@@ -145,6 +146,16 @@ test.each([
   ['2027-01-17', '10:00', false],
 ])('%s %sは、1月16日12:30:00より前か', (date, time, expected) => {
   expect(isBefore(date, time, '2027-01-16T12:30:00+09:00')).toBe(expected);
+});
+
+test.each([
+  ['2027-01-16T15:29:59+09:00', false],
+  ['2027-01-16T15:30:00+09:00', true],
+  ['2027-01-16T15:30:01+09:00', true],
+  ['2027-01-15T18:00:00+09:00', false],
+  ['2027-01-17T00:00:00+09:00', true],
+])('%s に、1月16日15:30になっているか', (now, expected) => {
+  expect(isReached('2027-01-16', '15:30', now)).toBe(expected);
 });
 
 test.each([

@@ -81,6 +81,11 @@ export function isBefore(date: string, time: string, dateTime: string): boolean 
   return `${date}T${time}:00+09:00` < dateTime;
 }
 
+/** その日のその時刻になったか。ちょうど同じなら、なっている。 */
+export function isReached(date: string, time: string, now: string): boolean {
+  return `${date}T${time}:00+09:00` <= now;
+}
+
 /** 「2027年1月16日（土）」 */
 export function formatDate(date: string): string {
   return formatYear(date) + formatMonthDay(date);

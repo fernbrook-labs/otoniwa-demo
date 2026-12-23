@@ -1,9 +1,19 @@
 import { type ComponentProps, type MouseEvent, useSyncExternalStore } from 'react';
 import type { RoomId } from '../shared/rooms.ts';
 
+/** 予約の詳細から始める操作。 */
+export type ReservationAction = 'change';
+
 /** 画面の上に開くパネル。 */
 export type PanelState =
-  | { name: 'reservation'; number: string }
+  | {
+      name: 'reservation';
+      number: string;
+      /** 詳細から始めた操作。なければ、詳細を表示しているところ */
+      action?: ReservationAction;
+      /** 入力を終えて、確認しているところか */
+      isConfirming?: boolean;
+    }
   | {
       name: 'new-reservation';
       date: string;
@@ -34,6 +44,8 @@ let historyState: HistoryState = null;
 /** 履歴を戻している間だけ持つ */
 let moving: { to: HistoryState; onArrive: (() => void) | undefined; timer: number } | null = null;
 let isLocked = false;
+/** 確定操作が済んで、パネルを閉じ終わった時刻（ミリ秒） */
+let completedAt = Number.NEGATIVE_INFINITY;
 
 /** 画面の移動やパネルの開閉のたびに呼ぶ関数を登録し、やめるための関数を返す。 */
 export function subscribe(listener: () => void): () => void {
@@ -154,7 +166,8 @@ export function openerIdOfPanel(): string | null {
 
 /** パネルを開く。ブラウザの「戻る」で閉じられるように、履歴を1つ増やす。 */
 export function openPanel(opener: HTMLElement, panel: PanelState): void {
-  if (moving) return;
+  // 確定のボタンでEnterを続けて2回押すと、2回目が、フォーカスの戻ったこのボタンに当たる
+  if (moving || performance.now() - completedAt < 500) return;
   // Safari は、押したボタンにフォーカスを移さない。閉じたときに、ここへ戻るようにする
   opener.focus({ preventScroll: true });
   pushPanel({ panel, openerId: opener.id, previous: null });
@@ -176,13 +189,22 @@ export function goBackInPanel(): void {
   if (historyState) moveBack(historyState.previous);
 }
 
-/**
- * パネルを閉じる。ブラウザの「戻る」と同じ道を通すので、余分な履歴は残らない。
- *
- * 閉じ終わったら onClose を呼ぶ。
- */
-export function closePanel(onClose?: () => void): void {
-  if (historyState) moveBack(null, onClose);
+/** パネルを閉じる。ブラウザの「戻る」と同じ道を通すので、余分な履歴は残らない。 */
+export function closePanel(): void {
+  if (historyState) moveBack(null);
+}
+
+/** 確定操作が済んだパネルを閉じ、閉じ終わったら onClose を呼ぶ。 */
+export function completePanel(onClose: () => void): void {
+  moveBack(null, () => {
+    completedAt = performance.now();
+    onClose();
+  });
+}
+
+/** パネルを閉じているか、前の段階に戻している途中か。 */
+export function isPanelMoving(): boolean {
+  return moving !== null;
 }
 
 /** パネルを閉じている途中か。 */

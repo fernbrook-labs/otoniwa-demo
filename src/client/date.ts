@@ -30,6 +30,11 @@ export function useSelectedDate(clock: ServerClock): SelectedDate {
   };
 }
 
+/** その日の予約台帳に移る。台帳の日付を変えるだけなら、履歴を増やさない。 */
+export function showLedger(date: string, today: string): void {
+  navigate(pathWithDate('/', date, today), { replace: window.location.pathname === '/' });
+}
+
 /** その日付を表示するURL。 */
 export function pathWithDate(pathname: string, date: string | null, today: string | null): string {
   return date === null || date === today ? pathname : `${pathname}?date=${date}`;

@@ -36,8 +36,11 @@ describe('条件とURLの引数の変換', () => {
     expect(fromQuery(toQuery(conditions))).toEqual(conditions);
   });
 
-  test('検索する文は、前後の空白を除いてURLに入れる', () => {
-    expect(fromQuery(toQuery({ ...NO_CONDITIONS, keyword: ' 　r0003 ' })).keyword).toBe('r0003');
+  test('検索する文は、URLに書くときも読むときも、前後の空白を除く', () => {
+    const query = toQuery({ ...NO_CONDITIONS, keyword: ' 　r0003 ' });
+    expect(query).toBe('?keyword=r0003&from=&to=&status=');
+    expect(fromQuery('?keyword=%20r0003').keyword).toBe('r0003');
+    expect(fromQuery('?keyword=%20')).toEqual(NO_CONDITIONS);
   });
 
   test('正しくない日付と状態は、指定がないものとして読む', () => {

@@ -1,13 +1,13 @@
 import type { Reservation, ReservationDetailResponse, ReservationEvent } from '../shared/api.ts';
 import type { ReservationInput } from '../shared/booking.ts';
-import { addMinutes } from '../shared/datetime.ts';
-import { priceOf } from '../shared/rooms.ts';
+import { contentOf, hasChanges, NO_CHANGES_ERROR, toContent } from '../shared/changes.ts';
 import type { SearchConditions } from '../shared/search.ts';
 import type { Database } from './database.ts';
-import { conflict } from './errors.ts';
+import { ApiError, conflict, reservationNotFound } from './errors.ts';
 import { findOccupiedRooms } from './slots.ts';
 
 type ReservationRow = Omit<Reservation, 'number'> & { id: number };
+type EventRow = Omit<ReservationEvent, 'changes'> & { changes: string | null };
 
 const COLUMNS = `id, version, status, room, date, start_time AS startTime, end_time AS endTime,
   group_name AS groupName, people, memo, price, created_at AS createdAt,
@@ -24,7 +24,7 @@ function formatNumber(id: number): string {
 }
 
 /** 予約番号の id。「R1」や「R00001」のように、番号の形でなければ null。 */
-function parseNumber(number: string): number | null {
+export function parseNumber(number: string): number | null {
   return /^R(\d{4}|[1-9]\d{4,})$/.test(number) ? Number(number.slice(1)) : null;
 }
 
@@ -62,32 +62,44 @@ export function searchReservations(db: Database, conditions: SearchConditions): 
     .map(toReservation);
 }
 
-/** 予約の内容と操作履歴。同じ時点のものを読む。その番号の予約がなければ null。 */
-export function readReservationDetail(
-  db: Database,
-  number: string,
-): ReservationDetailResponse | null {
+/** 予約の内容と操作履歴。同じ時点のものを読む。 */
+export function readReservationDetail(db: Database, number: string): ReservationDetailResponse {
   return db.transaction(() => {
-    const row = db
-      .prepare<[number | null], ReservationRow>(`SELECT ${COLUMNS} FROM reservations WHERE id = ?`)
-      .get(parseNumber(number));
-    if (!row) return null;
+    const row = findRow(db, number);
     const events = db
-      .prepare<[number], ReservationEvent>(
-        `SELECT id, type, occurred_at AS occurredAt FROM reservation_events
+      .prepare<[number], EventRow>(
+        `SELECT id, type, occurred_at AS occurredAt, changes FROM reservation_events
          WHERE reservation_id = ?
          ORDER BY occurred_at, id`,
       )
-      .all(row.id);
+      .all(row.id)
+      .map(({ changes, ...event }) => ({
+        ...event,
+        ...(changes && { changes: JSON.parse(changes) }),
+      }));
     return { reservation: toReservation(row), events };
   })();
 }
 
+/** 更新する予約を読む。画面が見ていた版と違えば、競合にする。書き込みの中で呼ぶ。 */
+export function readForUpdate(db: Database, number: string, expectedVersion: number): Reservation {
+  const row = findRow(db, number);
+  if (row.version !== expectedVersion) throw conflict();
+  return toReservation(row);
+}
+
+function findRow(db: Database, number: string): ReservationRow {
+  const row = db
+    .prepare<[number | null], ReservationRow>(`SELECT ${COLUMNS} FROM reservations WHERE id = ?`)
+    .get(parseNumber(number));
+  if (!row) throw reservationNotFound();
+  return row;
+}
+
 /** 予約を登録し、作成の履歴を残す。枠がふさがっていれば、競合にする。書き込みの中で呼ぶ。 */
 export function createReservation(db: Database, input: ReservationInput, now: string): Reservation {
-  const { date, startTime, durationMinutes, room } = input;
-  const endTime = addMinutes(startTime, durationMinutes);
-  if (findOccupiedRooms(db, { date, startTime, endTime }).includes(room)) throw conflict();
+  const content = toContent(input);
+  if (findOccupiedRooms(db, content).includes(content.room)) throw conflict();
 
   const row = db
     .prepare<unknown[], ReservationRow>(
@@ -97,14 +109,48 @@ export function createReservation(db: Database, input: ReservationInput, now: st
          @price, @now)
        RETURNING ${COLUMNS}`,
     )
-    .get({ ...input, endTime, price: priceOf(room, durationMinutes), now });
+    .get({ ...content, now });
   if (!row) throw new Error('登録した予約を読めません');
-  addEvent(db, row.id, 'created', now);
+  addEvent(db, row.id, { type: 'created', occurredAt: now });
   return toReservation(row);
 }
 
-function addEvent(db: Database, id: number, type: ReservationEvent['type'], now: string): void {
+/**
+ * 予約を変更し、変更前と変更後の内容を履歴に残す。
+ *
+ * 新しい枠がふさがっていれば、競合にする。readForUpdate で読んだ予約を、同じ書き込みの中で渡す。
+ */
+export function changeReservation(
+  db: Database,
+  reservation: Reservation,
+  input: ReservationInput,
+  now: string,
+): Reservation {
+  const id = parseNumber(reservation.number);
+  const before = contentOf(reservation);
+  const after = toContent(input);
+  if (!hasChanges(before, after)) throw new ApiError('not_allowed', NO_CHANGES_ERROR);
+  if (findOccupiedRooms(db, after, id).includes(after.room)) throw conflict();
+
+  const row = db
+    .prepare<unknown[], ReservationRow>(
+      `UPDATE reservations
+       SET version = version + 1, room = @room, date = @date, start_time = @startTime,
+         end_time = @endTime, group_name = @groupName, people = @people, memo = @memo,
+         price = @price
+       WHERE id = @id
+       RETURNING ${COLUMNS}`,
+    )
+    .get({ ...after, id });
+  if (!row) throw new Error('変更した予約を読めません');
+  addEvent(db, row.id, { type: 'changed', occurredAt: now, changes: { before, after } });
+  return toReservation(row);
+}
+
+function addEvent(db: Database, id: number, event: Omit<ReservationEvent, 'id'>): void {
+  const { type, occurredAt, changes } = event;
   db.prepare(
-    'INSERT INTO reservation_events (reservation_id, type, occurred_at) VALUES (?, ?, ?)',
-  ).run(id, type, now);
+    `INSERT INTO reservation_events (reservation_id, type, occurred_at, changes)
+     VALUES (?, ?, ?, ?)`,
+  ).run(id, type, occurredAt, changes ? JSON.stringify(changes) : null);
 }

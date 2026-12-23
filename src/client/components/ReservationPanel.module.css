@@ -9,6 +9,10 @@
   font-weight: 700;
 }
 
+.actions {
+  margin-top: calc(3 * var(--space));
+}
+
 .history {
   margin-top: calc(3 * var(--space));
 }
@@ -19,8 +23,25 @@
 
 .history li {
   display: flex;
-  gap: calc(2 * var(--space));
+  flex-wrap: wrap;
+  column-gap: calc(2 * var(--space));
   margin-top: var(--space);
+}
+
+.changes {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px calc(2 * var(--space));
+  margin-top: 4px;
+  padding-left: calc(2 * var(--space));
+  border-left: 1px solid var(--line);
+  /* 長い英数字も、途中で折り返して全部見せる */
+  overflow-wrap: anywhere;
+}
+
+.changes > dt {
+  color: var(--ink-sub);
 }
 
 .occurredAt {

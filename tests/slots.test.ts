@@ -65,6 +65,17 @@ test.each(['in_use', 'settled'] as const)('%s の予約は、室をふさぐ', (
   expect(occupiedRooms('13:00', '15:00')).toEqual(['B']);
 });
 
+test('除く予約を渡すと、その予約だけを数えない', () => {
+  const { db } = database;
+  const id = insertReservation(db, SLOT);
+  // 番号が同じ整備は、予約とは別のもの
+  const maintenanceId = insertMaintenance(db, { ...SLOT, room: 'A' });
+  expect(maintenanceId).toBe(id);
+  insertReservation(db, { ...SLOT, room: 'C' });
+  expect(findOccupiedRooms(db, SLOT)).toEqual(['A', 'B', 'C']);
+  expect(findOccupiedRooms(db, SLOT, id)).toEqual(['A', 'C']);
+});
+
 test('ふさがっている室を、重複なく室名の順に返す', () => {
   insertMaintenance(database.db, { ...SLOT, room: 'D' });
   insertReservation(database.db, { ...SLOT, room: 'A', endTime: '13:00' });

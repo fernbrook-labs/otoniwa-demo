@@ -78,10 +78,10 @@ export function insertEvent(
   reservationId: number,
   event: Omit<ReservationEvent, 'id'>,
 ): void {
-  const changes = event.type === 'changed' ? '{}' : null;
+  const { type, occurredAt, changes } = event;
   db.prepare(
     'INSERT INTO reservation_events (reservation_id, type, occurred_at, changes) VALUES (?, ?, ?, ?)',
-  ).run(reservationId, event.type, event.occurredAt, changes);
+  ).run(reservationId, type, occurredAt, changes ? JSON.stringify(changes) : null);
 }
 
 /** 整備をSQLで直接入れて、idを返す。 */

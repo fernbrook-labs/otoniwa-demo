@@ -21,17 +21,21 @@ import { FieldRow, SelectField, TextField } from './Field.tsx';
 import styles from './ReservationFields.module.css';
 import { RoomChoices } from './RoomChoices.tsx';
 
-/** 開いたときに引き継ぐ値。部屋と開始時刻は、台帳の空きマスから開いたときだけある。 */
+/** 欄に初めから入れておく値。省いた項目は、決まった初期値にする。 */
 export interface InitialValues {
   date: string;
-  room?: RoomId | undefined;
   startTime?: string | undefined;
+  durationMinutes?: number;
+  people?: number;
+  room?: RoomId | undefined;
+  groupName?: string;
+  memo?: string;
 }
 
 /** 入力の途中の内容。 */
 export type Draft = Omit<ReservationInput, 'room'> & { room: RoomId | null };
 
-interface ReservationForm {
+export interface ReservationForm {
   draft: Draft;
   /** 欄に出す理由。部屋、団体名、メモの分は、一度確かめてから出す */
   errors: InputErrors;
@@ -43,16 +47,24 @@ interface ReservationForm {
   check: () => ReservationInput | null;
 }
 
-/** 予約の入力。段階を進めても消えないように、欄を表示する部品の外で持つ。 */
-export function useReservationForm(initial: InitialValues, now: string): ReservationForm {
+/**
+ * 予約の入力。段階を進めても消えないように、欄を表示する部品の外で持つ。
+ *
+ * 変更するときは、その予約の番号を excluding に渡し、いまの枠を空いているとみなして部屋を探す。
+ */
+export function useReservationForm(
+  initial: InitialValues,
+  now: string,
+  excluding?: string,
+): ReservationForm {
   const [draft, setDraft] = useState<Draft>(() => ({
     date: initial.date,
     startTime: initial.startTime ?? defaultStartTime(initial.date, now),
-    durationMinutes: 90,
-    people: 1,
+    durationMinutes: initial.durationMinutes ?? 90,
+    people: initial.people ?? 1,
     room: initial.room ?? null,
-    groupName: '',
-    memo: '',
+    groupName: initial.groupName ?? '',
+    memo: initial.memo ?? '',
   }));
   // 自分で選ぶまでは、利用日を変えるたびに、最も早い時刻を選び直す
   const [isStartChosen, setIsStartChosen] = useState(initial.startTime !== undefined);
@@ -60,7 +72,9 @@ export function useReservationForm(initial: InitialValues, now: string): Reserva
   const [isChecked, setIsChecked] = useState(false);
 
   const conditionErrors = checkBookingConditions(draft, now);
-  const search = useApi<AvailabilityResponse>(conditionErrors ? null : availabilityPath(draft));
+  const search = useApi<AvailabilityResponse>(
+    conditionErrors ? null : availabilityPath(draft, excluding),
+  );
   const rooms = search.data?.rooms;
 
   // 候補から消えた部屋は、選んでいない状態に戻す
@@ -188,13 +202,14 @@ function defaultStartTime(date: string, now: string): string {
   return earliestStartTime(date, now) ?? '';
 }
 
-function availabilityPath(conditions: BookingConditions): string {
+function availabilityPath(conditions: BookingConditions, excluding?: string): string {
   const { date, startTime, durationMinutes, people } = conditions;
   const query = new URLSearchParams({
     date,
     startTime,
     durationMinutes: String(durationMinutes),
     people: String(people),
+    ...(excluding && { excluding }),
   });
   return `/api/availability?${query}`;
 }
