@@ -8,7 +8,7 @@
 - 環境：Linux、Node.js 22.24.0、npm 10.9.9、Chromium 159（Playwright 1.63.0）
 - 自動試験：`npm test` の675件と、`npm run e2e` の344件に、すべて合格。飛ばした試験はない
 
-もう一度確かめるときは、[READMEの「テスト」](../README.md#テスト)の準備をしてから、2つのコマンドを実行します。1つの番号だけを試すときは、`npm test -- -t T05` や `npx playwright test -g T05` のように書きます。
+もう一度確かめるときは、[READMEの「テスト」](../README.md#テスト)の準備をしてから、2つのコマンドを実行します。1つの番号だけを試すときは、`npm test -- -t T10` や `npm run e2e -- -g T10` のように書きます。T05とT16は `npm test` だけに、T01とT15は `npm run e2e` だけに試験があります。
 
 ## 1　T01〜T18
 
