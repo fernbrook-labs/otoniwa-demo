@@ -13,6 +13,7 @@ import {
   type ReservationDetailResponse,
   type ReservationResponse,
   type ReservationSearchResponse,
+  type SalesResponse,
 } from '../shared/api.ts';
 import {
   type BookingConditions,
@@ -51,12 +52,14 @@ import {
   checkInReservation,
   createReservation,
   findUnsettled,
+  listSettlements,
   parseNumber,
   readReservation,
   readReservationDetail,
   searchReservations,
   settleReservation,
 } from './reservations.ts';
+import { readSales, toCsv } from './sales.ts';
 
 interface AppOptions {
   clock: Clock;
@@ -166,6 +169,17 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
         (maintenance, now) => ({ maintenance: releaseMaintenance(db, maintenance, now) }),
       ),
   );
+
+  app.get('/api/sales', (request): SalesResponse => readSales(db, readDate(request.query)));
+
+  app.get('/api/sales/csv', (request, reply) => {
+    const date = readDate(request.query);
+    const csv = toCsv(listSettlements(db, date));
+    return reply
+      .type('text/csv; charset=utf-8')
+      .header('Content-Disposition', `attachment; filename="sales-${date}.csv"`)
+      .send(csv);
+  });
 
   app.get<{ Params: { key: string } }>(
     '/api/operations/:key',

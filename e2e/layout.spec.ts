@@ -67,6 +67,7 @@ for (const width of [360, 1440]) {
   }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto('/');
+    await expect(page.getByRole('navigation')).toBeVisible();
     for (const { name } of SCREENS) {
       await page.keyboard.press('Tab');
       const link = page.getByRole('link', { name });

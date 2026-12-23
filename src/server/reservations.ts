@@ -3,6 +3,7 @@ import type {
   Reservation,
   ReservationDetailResponse,
   ReservationEvent,
+  Settlement,
 } from '../shared/api.ts';
 import type { ReservationInput } from '../shared/booking.ts';
 import { contentOf, hasChanges, NO_CHANGES_ERROR, toContent } from '../shared/changes.ts';
@@ -44,6 +45,19 @@ export function listReservations(db: Database, date: string): Reservation[] {
     )
     .all(date)
     .map(toReservation);
+}
+
+/** その日に精算した分。利用日ではなく、精算日時の日付で選ぶ。精算日時、予約番号の順に並べる。 */
+export function listSettlements(db: Database, date: string): Settlement[] {
+  return db
+    .prepare<[string], Omit<Settlement, 'number'> & { id: number }>(
+      `SELECT id, settled_at AS settledAt, room, payment_method AS paymentMethod, price AS amount
+       FROM reservations
+       WHERE substr(settled_at, 1, 10) = ?
+       ORDER BY settled_at, id`,
+    )
+    .all(date)
+    .map(({ id, ...settlement }) => ({ number: formatNumber(id), ...settlement }));
 }
 
 /**

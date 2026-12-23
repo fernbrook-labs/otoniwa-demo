@@ -148,6 +148,27 @@ export interface MaintenanceResponse {
   maintenance: Maintenance;
 }
 
+/** 精算の1件。売上の明細とCSVの1行に当たる。 */
+export interface Settlement {
+  /** 予約番号 */
+  number: string;
+  settledAt: string;
+  room: RoomId;
+  paymentMethod: PaymentMethod;
+  /** 受け取った金額（円） */
+  amount: number;
+}
+
+/** GET /api/sales?date= 精算した日で集める。利用日が別の日の予約も入る */
+export interface SalesResponse {
+  settlementCount: number;
+  cashTotal: number;
+  cardTotal: number;
+  total: number;
+  /** 精算日時、予約番号の順 */
+  settlements: Settlement[];
+}
+
 /** GET /api/operations/{確定操作の番号} */
 export interface OperationResponse<T = unknown> {
   /** その操作への応答。まだ反映されていなければ null */
