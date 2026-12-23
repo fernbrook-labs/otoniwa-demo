@@ -27,6 +27,7 @@ import {
   roomOf,
   YOKAZE,
 } from './support/new-reservation.ts';
+import { entryOf, fieldOf, openDetail } from './support/reservation-detail.ts';
 import { expect, test } from './support/test.ts';
 
 const DESKTOP = { width: 1440, height: 840 };
@@ -651,7 +652,9 @@ test('応答を待つ間は、確定も、閉じることも、戻ることも�
   expect(countRows(db)).toEqual([8, 8]);
 });
 
-test('T15 幅360pxで、40文字の団体名を登録しても、どの画面も横にはみ出さない', async ({ page }) => {
+test('T15 幅360pxで、40文字の団体名を登録しても横にはみ出さず、詳細で全文を読め、閉じると元の項目に戻る', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
   const groupName = 'ながいなまえのがくだん'.repeat(4).slice(0, 40);
@@ -669,6 +672,13 @@ test('T15 幅360pxで、40文字の団体名を登録しても、どの画面も
   await expectRegistered(page);
   await expect(page.getByRole('main').getByText(groupName)).toBeVisible();
   await expectNoHorizontalScroll(page, 360);
+
+  const detail = await openDetail(page, groupName);
+  await expect(fieldOf(detail, '団体名')).toHaveText(groupName);
+  await expectFits(detail);
+  await detail.getByRole('button', { name: '閉じる' }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(entryOf(page, groupName)).toBeFocused();
 });
 
 test('キーボードだけで、予約の追加から確定まで進められる', async ({ page }) => {

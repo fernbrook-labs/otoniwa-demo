@@ -13,8 +13,8 @@ async function expectEntries(page: Page, listName: string, expected: string[]) {
   await expect(items).toHaveText(expected, { useInnerText: true });
 }
 
-test.describe('T01 評価用データの台帳', () => {
-  test('PCでは、4室の行に時刻順で並ぶ', async ({ page }) => {
+test.describe('評価用データの台帳', () => {
+  test('T01 PCでは、4室の行に時刻順で並ぶ', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('2027年1月16日（土）');
@@ -59,7 +59,7 @@ test.describe('T01 評価用データの台帳', () => {
     await expect(page.getByText('営業時間　10:00 – 18:00　・　30分単位')).toBeVisible();
   });
 
-  test('スマートフォンでは、整備も含めた8項目が時刻順、室名順に並ぶ', async ({ page }) => {
+  test('T01 スマートフォンでは、整備も含めた8項目が時刻順、室名順に並ぶ', async ({ page }) => {
     await page.setViewportSize(MOBILE);
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('2027年1月16日（土）');

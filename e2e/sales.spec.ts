@@ -103,10 +103,10 @@ for (const viewport of [DESKTOP, MOBILE]) {
   });
 }
 
-test.describe('T17 翌日の0:05', () => {
+test.describe('翌日の0:05', () => {
   test.use({ now: '2027-01-17T00:05:00' });
 
-  test('前の日の予約を精算すると、翌日の売上になる', async ({ page }) => {
+  test('T17 前の日の予約を精算すると、翌日の売上になる', async ({ page }) => {
     await page.goto('/?date=2027-01-16');
     await settle(page, '木漏れ日', '現金');
     await page.getByRole('link', { name: '売上' }).click();

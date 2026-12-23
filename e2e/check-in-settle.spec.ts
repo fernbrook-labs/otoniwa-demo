@@ -508,7 +508,7 @@ test.describe('やめるとき', () => {
     Esc: (page) => page.keyboard.press('Escape'),
   };
   for (const [name, goBack] of Object.entries(wayBack)) {
-    test(`${name}で詳細に戻り、何も変わらない`, async ({ page, db }) => {
+    test(`${name}で詳細に戻ると、予約は変わらず、選んだ支払方法が残る`, async ({ page, db }) => {
       await page.goto('/');
       await startCheckIn(page);
       await goBack(page);
@@ -521,9 +521,17 @@ test.describe('やめるとき', () => {
       expect(readStatus(db, 6)).toEqual({ status: 'reserved', method: null, version: 1 });
       expect(readStatus(db, 2)).toEqual(IN_USE);
       await buttonOf(page, '精算').click();
-      await expect(methodsOf(page).getByRole('radio', { checked: true })).toHaveCount(0);
+      await expect(methodOf(page, '現金')).toBeChecked();
     });
   }
+
+  test('パネルを閉じると、選んだ支払方法は残らない', async ({ page }) => {
+    await page.goto('/');
+    await startSettlement(page, '月曜クラブ', '現金');
+    await buttonOf(page, '閉じる').click();
+    await startSettlement(page, '月曜クラブ');
+    await expect(methodsOf(page).getByRole('radio', { checked: true })).toHaveCount(0);
+  });
 });
 
 test.describe('幅360pxで、長い団体名のとき', () => {

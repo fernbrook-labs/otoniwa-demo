@@ -1,5 +1,6 @@
-import type { ComponentType } from 'react';
+import { type ComponentType, useState } from 'react';
 import type {
+  PaymentMethod,
   Reservation,
   ReservationChanges,
   ReservationDetailResponse,
@@ -98,6 +99,7 @@ export function ReservationPanel(props: ReservationPanelProps) {
   const { number, action, isConfirming = false, clock } = props;
   const detail = useApi<ReservationDetailResponse>(`/api/reservations/${number}`);
   const { data, reload } = detail;
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
   useReturnToDetail(action ? idOf(action) : null, reload);
 
   const current = ACTIONS.find(({ name }) => name === action);
@@ -109,6 +111,8 @@ export function ReservationPanel(props: ReservationPanelProps) {
           reload={reload}
           isConfirming={isConfirming}
           now={clock.now}
+          paymentMethod={paymentMethod}
+          onSelectPaymentMethod={setPaymentMethod}
         />
       ) : (
         <Detail {...detail} now={clock.now} />

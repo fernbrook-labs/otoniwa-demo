@@ -73,6 +73,16 @@ async function fetchLedger({ url }: TestServer): Promise<LedgerResponse> {
   return (await response.json()) as LedgerResponse;
 }
 
+test('部品の導入では、付属のスクリプトを動かさない', () => {
+  // 動かすと better-sqlite3 のコンパイルが始まり、Pythonやコンパイラーがない端末では npm ci が失敗する
+  const { stdout } = spawnSync('npm', ['config', 'get', 'ignore-scripts'], {
+    cwd: projectDir,
+    encoding: 'utf8',
+    shell: process.platform === 'win32',
+  });
+  expect(stdout.trim()).toBe('true');
+});
+
 describe('起動できないときは、理由を表示して終わる', () => {
   test('画面がビルドされていない', () => {
     const result = runNpm('start');

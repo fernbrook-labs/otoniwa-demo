@@ -274,32 +274,30 @@ test.describe('条件と結果の保持', () => {
   });
 });
 
-test.describe('T15 検索', () => {
-  test('キーボードだけで検索し、40文字の団体名の全文を詳細で読める', async ({ page, db }) => {
-    const groupName = `夜風と${'あ'.repeat(36)}会`;
-    expect([...groupName]).toHaveLength(40);
-    insertReservation(db, { date: '2027-01-20', groupName });
-    insertReservation(db, { date: '2027-01-21', groupName: '夜風' });
-    await page.setViewportSize(DESKTOP);
-    await page.goto('/');
-    const { keyboard } = page;
-    await tabTo(page.getByRole('link', { name: '予約検索' }));
-    await keyboard.press('Enter');
-    await tabTo(keywordOf(page));
-    await keyboard.type('夜風');
-    await keyboard.press('Enter');
-    await expectNumbers(page, ['R0008', 'R0009']);
-    // 続けて直せるように、欄に残す
-    await expect(keywordOf(page)).toBeFocused();
+test('T15 キーボードだけで検索し、40文字の団体名の全文を詳細で読める', async ({ page, db }) => {
+  const groupName = `夜風と${'あ'.repeat(36)}会`;
+  expect([...groupName]).toHaveLength(40);
+  insertReservation(db, { date: '2027-01-20', groupName });
+  insertReservation(db, { date: '2027-01-21', groupName: '夜風' });
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/');
+  const { keyboard } = page;
+  await tabTo(page.getByRole('link', { name: '予約検索' }));
+  await keyboard.press('Enter');
+  await tabTo(keywordOf(page));
+  await keyboard.type('夜風');
+  await keyboard.press('Enter');
+  await expectNumbers(page, ['R0008', 'R0009']);
+  // 続けて直せるように、欄に残す
+  await expect(keywordOf(page)).toBeFocused();
 
-    await tabTo(itemOf(page, 'R0008'));
-    await keyboard.press('Enter');
-    await expect(detailOf(page).getByText(groupName, { exact: true })).toBeVisible();
-    await keyboard.press('Escape');
-    await expect(detailOf(page)).toHaveCount(0);
-    await expect(itemOf(page, 'R0008')).toBeFocused();
-    await expectNumbers(page, ['R0008', 'R0009']);
-  });
+  await tabTo(itemOf(page, 'R0008'));
+  await keyboard.press('Enter');
+  await expect(detailOf(page).getByText(groupName, { exact: true })).toBeVisible();
+  await keyboard.press('Escape');
+  await expect(detailOf(page)).toHaveCount(0);
+  await expect(itemOf(page, 'R0008')).toBeFocused();
+  await expectNumbers(page, ['R0008', 'R0009']);
 });
 
 test('スマートフォンでは、検索すると、キーボードが結果を隠さないように欄から離れる', async ({

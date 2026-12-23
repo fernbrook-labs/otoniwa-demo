@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Reservation, ReservationDetailResponse, ReservationResponse } from '../shared/api.ts';
+import type {
+  PaymentMethod,
+  Reservation,
+  ReservationDetailResponse,
+  ReservationResponse,
+} from '../shared/api.ts';
 import { focusTop } from './focus.ts';
 import { type Operation, useOperation } from './operation.ts';
 import type { ReservationAction } from './router.tsx';
@@ -32,6 +37,9 @@ export interface ReservationActionProps {
   /** 入力を終えて、確認しているところか */
   isConfirming: boolean;
   now: string;
+  /** 精算で選んだ支払方法。詳細に戻っても、パネルを閉じるまでは残す */
+  paymentMethod: PaymentMethod | null;
+  onSelectPaymentMethod: (method: PaymentMethod) => void;
 }
 
 interface ReservationOperation extends Operation {

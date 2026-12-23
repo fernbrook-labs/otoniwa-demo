@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { SalesResponse } from '../src/shared/api.ts';
-import { createKey, expectNoEffect, setUpEvaluation, type TestApp } from './support/app.ts';
+import {
+  createKey,
+  expectNoEffect,
+  readDetail,
+  setUpEvaluation,
+  type TestApp,
+} from './support/app.ts';
 import { insertReservation } from './support/database.ts';
 
 const { open } = setUpEvaluation();
@@ -76,6 +82,8 @@ describe('1日の売上', () => {
       total: 13000,
       settlements: [R0001, R0005, R0002],
     });
+    const { events } = await readDetail(app, 'R0002');
+    expect(events.map(({ type }) => type)).toEqual(['created', 'checked_in', 'settled']);
   });
 
   test('T17 翌日の0:05に精算した予約は、翌日の売上になる', async () => {

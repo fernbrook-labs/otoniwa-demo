@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { PAYMENT_METHODS, type PaymentMethod } from '../../shared/api.ts';
+import { PAYMENT_METHODS } from '../../shared/api.ts';
 import {
   describePayment,
   PAYMENT_METHOD_ERROR,
@@ -17,7 +17,7 @@ import { ReservationTarget } from './ReservationTarget.tsx';
 
 /** 予約の精算。支払方法を選び、請求額を確かめて確定する。 */
 export function SettleReservation(props: ReservationActionProps) {
-  const [method, setMethod] = useState<PaymentMethod | null>(null);
+  const { paymentMethod: method, onSelectPaymentMethod } = props;
   // 選んでいないことは、確定しようとしたときから知らせる
   const [isChecked, setIsChecked] = useState(false);
   const fieldRef = useRef<HTMLFieldSetElement>(null);
@@ -67,7 +67,7 @@ export function SettleReservation(props: ReservationActionProps) {
             value={value}
             checked={value === method}
             onSelect={() => {
-              setMethod(value);
+              onSelectPaymentMethod(value);
               if (serverError) dismiss();
             }}
           >
