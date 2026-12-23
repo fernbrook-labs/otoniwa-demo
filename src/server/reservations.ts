@@ -2,6 +2,7 @@ import type { Reservation, ReservationDetailResponse, ReservationEvent } from '.
 import type { ReservationInput } from '../shared/booking.ts';
 import { addMinutes } from '../shared/datetime.ts';
 import { priceOf } from '../shared/rooms.ts';
+import type { SearchConditions } from '../shared/search.ts';
 import type { Database } from './database.ts';
 import { conflict } from './errors.ts';
 import { findOccupiedRooms } from './slots.ts';
@@ -36,6 +37,28 @@ export function listReservations(db: Database, date: string): Reservation[] {
        ORDER BY start_time, room`,
     )
     .all(date)
+    .map(toReservation);
+}
+
+/**
+ * 条件に合う予約。キャンセルしたものも含め、利用日、開始時刻、室名、予約番号の順に並べる。
+ *
+ * 予約番号は、全角と小文字を「R0003」の形にそろえて、全体が一致するものを探す。
+ * 団体名は、一部が一致するものを探し、英字の大文字と小文字を区別しない。
+ */
+export function searchReservations(db: Database, conditions: SearchConditions): Reservation[] {
+  const { keyword, from, to, status } = conditions;
+  return db
+    .prepare<unknown[], ReservationRow>(
+      // LIKE は % と _ を特別な文字とみなすので使わない
+      `SELECT ${COLUMNS} FROM reservations
+       WHERE (@keyword = '' OR id = @id OR instr(lower(group_name), lower(@keyword)) > 0)
+         AND (@from = '' OR date >= @from)
+         AND (@to = '' OR date <= @to)
+         AND (@status = '' OR status = @status)
+       ORDER BY date, start_time, room, id`,
+    )
+    .all({ keyword, id: parseNumber(keyword.normalize('NFKC').toUpperCase()), from, to, status })
     .map(toReservation);
 }
 

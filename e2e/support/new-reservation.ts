@@ -1,11 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { formatDate, formatMonth } from '../../src/shared/datetime.ts';
+import { formatDate } from '../../src/shared/datetime.ts';
+import { dateButtonOf, selectDate } from './calendar.ts';
 
 /** 予約を追加するパネルを操作する、共用の関数。 */
 
 export const panelOf = (page: Page) => page.getByRole('dialog', { name: '予約を追加' });
-export const calendarOf = (panel: Locator) => panel.getByRole('dialog', { name: '日付を選ぶ' });
-export const dateButtonOf = (panel: Locator) => panel.getByRole('button', { name: '利用日' });
 export const roomOf = (panel: Locator, room: string) =>
   panel.getByRole('radio', { name: `${room}室` });
 /** 予約を追加するボタン。予約がない日のスマートフォンの画面には、2つある。 */
@@ -36,15 +35,6 @@ export async function openPanel(page: Page): Promise<Locator> {
   const panel = panelOf(page);
   await expect(dateButtonOf(panel)).toBeVisible();
   return panel;
-}
-
-export async function selectDate(panel: Locator, date: string): Promise<void> {
-  await dateButtonOf(panel).click();
-  const calendar = calendarOf(panel);
-  while (!(await calendar.getByText(formatMonth(date), { exact: true }).isVisible())) {
-    await calendar.getByRole('button', { name: '次の月' }).click();
-  }
-  await calendar.getByRole('button', { name: formatDate(date) }).click();
 }
 
 /** 渡した欄だけを、画面の上から順に入力する。 */

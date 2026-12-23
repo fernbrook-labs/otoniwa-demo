@@ -2,6 +2,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import type { Database } from '../src/server/database.ts';
 import { insertReservation } from '../tests/support/database.ts';
 import { stopTimers } from './support/clock.ts';
+import { tabTo } from './support/keyboard.ts';
 import { expectNoHorizontalScroll, expectTouchable } from './support/layout.ts';
 import {
   addButtonOf,
@@ -644,14 +645,6 @@ test('キーボードだけで、予約の追加から確定まで進められ�
   await page.goto('/');
   await expect(page.getByText('予約 7 件')).toBeVisible();
   const { keyboard } = page;
-  /** その部品にフォーカスが移るまで、Tabキーを押す。 */
-  const tabTo = async (target: Locator) => {
-    for (let count = 0; count < 20; count += 1) {
-      await keyboard.press('Tab');
-      if (await target.evaluate((element) => element === document.activeElement)) return;
-    }
-    throw new Error('Tabキーでは移れません');
-  };
   await tabTo(addButtonOf(page));
   await keyboard.press('Enter');
   const panel = panelOf(page);

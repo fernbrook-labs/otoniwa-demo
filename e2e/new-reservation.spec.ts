@@ -1,11 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { insertReservation } from '../tests/support/database.ts';
+import { calendarOf, dateButtonOf, selectDate } from './support/calendar.ts';
 import { stopTimers } from './support/clock.ts';
 import { boxOf, expectNoHorizontalScroll, expectTouchable } from './support/layout.ts';
 import {
   addButtonOf,
-  calendarOf,
-  dateButtonOf,
   expectConditions,
   expectRooms,
   fill,
@@ -14,7 +13,6 @@ import {
   openPanel,
   panelOf,
   roomOf,
-  selectDate,
 } from './support/new-reservation.ts';
 import { expect, test } from './support/test.ts';
 

@@ -17,9 +17,10 @@
   --status-ink: var(--settled-ink);
 }
 
-/* 仕様に色の指定がないので、補助文字の色を使う */
+/* 仕様に色の指定がないので、補助文字の色を使う。背景が画面の地と同じなので、周りに罫線を引く */
 .cancelled {
   --status-background: var(--paper);
+  --status-border: var(--line);
   --status-line: var(--ink-sub);
   --status-ink: var(--ink-sub);
 }

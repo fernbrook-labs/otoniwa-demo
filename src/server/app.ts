@@ -7,6 +7,7 @@ import type {
   OperationResponse,
   ReservationDetailResponse,
   ReservationResponse,
+  ReservationSearchResponse,
 } from '../shared/api.ts';
 import {
   type BookingConditions,
@@ -16,13 +17,15 @@ import {
 } from '../shared/booking.ts';
 import { DATE_FORMAT_ERROR, isDate } from '../shared/datetime.ts';
 import { SCREENS } from '../shared/screens.ts';
+import { checkSearchConditions, type SearchConditions } from '../shared/search.ts';
+import { trimText } from '../shared/text.ts';
 import { findAvailableRooms } from './availability.ts';
 import type { Clock } from './clock.ts';
 import type { Database } from './database.ts';
 import { ApiError, invalidInput } from './errors.ts';
 import { readLedger } from './ledger.ts';
 import { findResponse, runOnce } from './operations.ts';
-import { createReservation, readReservationDetail } from './reservations.ts';
+import { createReservation, readReservationDetail, searchReservations } from './reservations.ts';
 
 interface AppOptions {
   clock: Clock;
@@ -45,6 +48,13 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
     const conditions = readConditions(request.query, clock.now());
     return { rooms: findAvailableRooms(db, conditions) };
   });
+
+  app.get(
+    '/api/reservations',
+    (request): ReservationSearchResponse => ({
+      reservations: searchReservations(db, readSearch(request.query)),
+    }),
+  );
 
   app.get<{ Params: { number: string } }>(
     '/api/reservations/:number',
@@ -147,6 +157,25 @@ function readInput(body: unknown, now: string): ReservationInput {
   const { input, errors } = parseReservationInput(draft, now);
   if (errors) throw invalidInput(errors);
   return input;
+}
+
+/** 予約を探す条件。省いた項目は、空文字と同じに扱う。 */
+function readSearch(query: unknown): SearchConditions {
+  const values = query as Record<string, unknown>;
+  const text = (name: keyof SearchConditions) => {
+    const value = values[name] ?? '';
+    if (typeof value !== 'string') throw badRequest();
+    return value;
+  };
+  const conditions = {
+    keyword: trimText(text('keyword')),
+    from: text('from'),
+    to: text('to'),
+    status: text('status'),
+  };
+  const errors = checkSearchConditions(conditions);
+  if (errors) throw invalidInput(errors);
+  return conditions;
 }
 
 function readDate(query: unknown): string {

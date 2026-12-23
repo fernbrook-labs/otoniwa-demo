@@ -57,6 +57,7 @@ export function DateBar({ date, today, onSelect, children }: DateBarProps) {
           {calendar.isOpen && (
             <Calendar
               date={date}
+              openAt={date}
               today={today}
               hasToday={!isWide}
               onSelect={onSelect}

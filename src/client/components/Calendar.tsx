@@ -19,13 +19,17 @@ import buttonStyles from '../styles/button.module.css';
 import styles from './Calendar.module.css';
 
 interface CalendarProps {
-  /** 表示している日付 */
-  date: string;
+  /** 選んでいる日付。なければ null */
+  date: string | null;
+  /** 開いたときに指す日 */
+  openAt: string;
   today: string | null;
   /** 「今日」のボタンを置くか */
   hasToday: boolean;
   /** 日付を選んだとき。null なら「今日」 */
   onSelect: (date: string | null) => void;
+  /** 「指定なし」を選んだとき。渡さなければ、ボタンを置かない */
+  onClear?: (() => void) | undefined;
   onClose: () => void;
 }
 
@@ -48,10 +52,11 @@ export function useCalendar() {
 }
 
 /** 日付を選ぶ、1か月分のカレンダー。親要素のすぐ下に開く。 */
-export function Calendar({ date, today, hasToday, onSelect, onClose }: CalendarProps) {
+export function Calendar(props: CalendarProps) {
+  const { date, openAt, today, hasToday, onSelect, onClear, onClose } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
   /** いま指している日。表示する月も、Tabキーで止まる日も、この日で決まる */
-  const [cursor, setCursor] = useState(date);
+  const [cursor, setCursor] = useState(openAt);
 
   const weeks = weeksOf(cursor);
   const daysInMonth = weeks.flat().filter((day) => day !== null);
@@ -167,6 +172,18 @@ export function Calendar({ date, today, hasToday, onSelect, onClose }: CalendarP
         {hasToday && (
           <button type="button" className={buttonStyles.outline} onClick={() => select(null)}>
             今日
+          </button>
+        )}
+        {onClear && (
+          <button
+            type="button"
+            className={buttonStyles.outline}
+            onClick={() => {
+              close();
+              onClear();
+            }}
+          >
+            指定なし
           </button>
         )}
         <button type="button" className={buttonStyles.outline} onClick={close}>

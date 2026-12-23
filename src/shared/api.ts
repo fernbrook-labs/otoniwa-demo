@@ -2,7 +2,8 @@ import type { RoomId } from './rooms.ts';
 
 /** 画面とサーバーがやり取りするデータの形。 */
 
-export type ReservationStatus = 'reserved' | 'in_use' | 'settled' | 'cancelled';
+export const RESERVATION_STATUSES = ['reserved', 'in_use', 'settled', 'cancelled'] as const;
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 export type PaymentMethod = 'cash' | 'card';
 
 export interface Reservation {
@@ -64,6 +65,11 @@ export interface LedgerResponse {
   roomsInUse: number;
   reservations: Reservation[];
   maintenances: Maintenance[];
+}
+
+/** GET /api/reservations?keyword=&from=&to=&status= 利用日、開始時刻、室名、予約番号の順 */
+export interface ReservationSearchResponse {
+  reservations: Reservation[];
 }
 
 /** GET /api/reservations/{予約番号} */

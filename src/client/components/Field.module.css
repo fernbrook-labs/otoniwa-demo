@@ -37,8 +37,14 @@
     right 12px center;
   background-size: 5px 5px;
   background-repeat: no-repeat;
+  line-height: 1.25;
   appearance: none;
   cursor: pointer;
+}
+
+/* 日付が1行に入らない幅では、年と月日の間で折り返す */
+.control > span {
+  display: inline-block;
 }
 
 .control.invalid {
