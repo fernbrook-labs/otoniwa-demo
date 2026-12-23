@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { insertReservation } from '../tests/support/database.ts';
 import { boxOf, expectNoHorizontalScroll, expectTouchable } from './support/layout.ts';
 import { expect, test } from './support/test.ts';
@@ -8,6 +8,13 @@ const MOBILE = { width: 390, height: 844 };
 
 const dateOf = (page: Page) => page.getByRole('heading', { level: 2 });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** 日付のうち、折り返さずに表示する「2027年」と「1月16日（土）」。 */
+async function datePartsOf(page: Page): Promise<Locator[]> {
+  const parts = dateOf(page).locator('span');
+  await expect(parts).toHaveCount(2);
+  return parts.all();
+}
 
 /** 日付を押して、カレンダーを開く。 */
 async function openCalendar(page: Page) {
@@ -211,6 +218,39 @@ test.describe('カレンダー', () => {
     await expect(page.getByText('去年の楽団')).toBeVisible();
   });
 
+  test('時計を取得する前に「今日」を押しても、あとでひとりでに開かない', async ({ page }) => {
+    await page.setViewportSize(MOBILE);
+    let release = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/clock', async (route) => {
+      await waiting;
+      await route.continue();
+    });
+    await page.goto('/?date=2027-01-20');
+    const calendar = await openCalendar(page);
+    await calendar.getByRole('button', { name: '今日', exact: true }).click();
+    await expect(dateOf(page)).toHaveCount(0);
+    release();
+    await expect(page.getByText('予約 7 件')).toBeVisible();
+    await expect(dateOf(page)).toHaveText('2027年1月16日（土）');
+    await expect(calendar).toHaveCount(0);
+  });
+
+  test('Altを押しながらの矢印キーは、ブラウザに任せる', async ({ page }) => {
+    await page.goto('/');
+    const calendar = await openCalendar(page);
+    const day = calendar.getByRole('button', { name: '2027年1月16日（土）' });
+    await expect(day).toBeFocused();
+    const isPrevented = await day.evaluate((element) => {
+      const init = { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true };
+      return !element.dispatchEvent(new KeyboardEvent('keydown', init));
+    });
+    expect(isPrevented).toBe(false);
+    await expect(day).toBeFocused();
+  });
+
   test('西暦9999年の末より先には動かない', async ({ page }) => {
     await page.goto('/?date=9999-12-31');
     const calendar = await openCalendar(page);
@@ -319,6 +359,19 @@ test.describe('画面を再び表示したとき', () => {
   });
 });
 
+test('日付を変えて読み込む間も、ページの高さが変わらない', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('予約 7 件')).toBeVisible();
+  const heightOf = () => page.evaluate(() => document.body.getBoundingClientRect().height);
+  const before = await heightOf();
+  expect(before).toBeLessThanOrEqual(DESKTOP.height);
+
+  await page.route('**/api/ledger?*', () => {});
+  await button(page, '翌日').click();
+  await expect(page.getByText('予約 7 件')).toHaveCount(0);
+  expect(await heightOf()).toBe(before);
+});
+
 test.describe('日付の行の配置', () => {
   test('幅360pxでも、文字の多い日付が横にはみ出さない', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
@@ -344,7 +397,7 @@ test.describe('日付の行の配置', () => {
     expect(add.x + add.width).toBeCloseTo(344, 1);
 
     // 日付の文字は、欠けずに日付のボタンに収まる
-    for (const part of await dateOf(page).locator('span').all()) {
+    for (const part of await datePartsOf(page)) {
       const text = await boxOf(part);
       expect(text.x).toBeGreaterThanOrEqual(date.x);
       expect(text.x + text.width).toBeLessThanOrEqual(date.x + date.width);
@@ -364,8 +417,9 @@ test.describe('日付の行の配置', () => {
       await page.setViewportSize({ width, height: 840 });
       await page.goto('/');
       await expect(page.getByText('予約 7 件')).toBeVisible();
+      // 日付の行と、7件の予約
       const buttons = page.getByRole('main').getByRole('button');
-      await expect(buttons).toHaveCount(width === 1440 ? 5 : 4);
+      await expect(buttons).toHaveCount((width === 1440 ? 5 : 4) + 7);
       for (const one of await buttons.all()) await expectTouchable(one);
 
       const calendar = await openCalendar(page);
@@ -405,8 +459,7 @@ test.describe('日付の行の配置', () => {
     test(`幅${viewport.width}pxでは、${date}が1行に収まる`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto(`/?date=${date}`);
-      const parts = await dateOf(page).locator('span').all();
-      const [year, day] = await Promise.all(parts.map(boxOf));
+      const [year, day] = await Promise.all((await datePartsOf(page)).map(boxOf));
       expect(year?.y).toBe(day?.y);
     });
   }

@@ -4,6 +4,7 @@ import { ROOMS, type Room } from '../../shared/rooms.ts';
 import type { Entry } from '../entries.ts';
 import { STATUS_NAMES } from '../status.ts';
 import statusStyles from '../styles/status.module.css';
+import { EntryButton } from './EntryButton.tsx';
 import styles from './Timetable.module.css';
 
 /** PCの台帳。横に時間、縦に4室を並べる。 */
@@ -39,7 +40,9 @@ function RoomRow({ room, entries }: { room: Room; entries: Entry[] }) {
         <ul className={styles.track} aria-label={`${room.id}室の予約と整備`}>
           {entries.map((entry) => (
             <li key={entry.key} className={styles.slot} style={{ gridColumn: columnsOf(entry) }}>
-              <SlotFace entry={entry} />
+              <EntryButton entry={entry} className={styles.entry}>
+                <SlotFace entry={entry} />
+              </EntryButton>
             </li>
           ))}
         </ul>

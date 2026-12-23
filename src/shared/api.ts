@@ -27,6 +27,15 @@ export interface Reservation {
   cancelReason: string | null;
 }
 
+export type ReservationEventType = 'created' | 'changed' | 'cancelled' | 'checked_in' | 'settled';
+
+/** 予約の操作履歴の1件。 */
+export interface ReservationEvent {
+  id: number;
+  type: ReservationEventType;
+  occurredAt: string;
+}
+
 export interface Maintenance {
   id: number;
   version: number;
@@ -55,6 +64,13 @@ export interface LedgerResponse {
   roomsInUse: number;
   reservations: Reservation[];
   maintenances: Maintenance[];
+}
+
+/** GET /api/reservations/{予約番号} */
+export interface ReservationDetailResponse {
+  reservation: Reservation;
+  /** 日時の順。同じ日時なら、記録した順 */
+  events: ReservationEvent[];
 }
 
 export type ErrorCode = 'bad_request' | 'not_found' | 'invalid_input' | 'server_error';

@@ -17,6 +17,13 @@
   --status-ink: var(--settled-ink);
 }
 
+/* 仕様に色の指定がないので、補助文字の色を使う */
+.cancelled {
+  --status-background: var(--paper);
+  --status-line: var(--ink-sub);
+  --status-ink: var(--ink-sub);
+}
+
 /* 斜めに1pxの線を引く。間隔は、横に測って9px */
 .maintenance {
   --status-background: repeating-linear-gradient(

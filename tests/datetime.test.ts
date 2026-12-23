@@ -3,6 +3,7 @@ import {
   addDays,
   formatClock,
   formatDate,
+  formatDateTime,
   formatMonth,
   isDate,
   isLocalDateTime,
@@ -123,6 +124,13 @@ describe('月を週に分ける', () => {
   test('西暦9999年12月も分けられる', () => {
     expect(daysOf('9999-12-31').at(-1)).toEqual([26, 27, 28, 29, 30, 31, null]);
   });
+});
+
+test.each([
+  ['2027-01-16T11:30:00+09:00', '2027年1月16日（土）11:30'],
+  ['2026-12-31T23:59:59+09:00', '2026年12月31日（木）23:59'],
+])('日時 %s は「%s」と表示する', (dateTime, expected) => {
+  expect(formatDateTime(dateTime)).toBe(expected);
 });
 
 test('月は「2027年1月」と表示する', () => {

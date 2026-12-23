@@ -85,11 +85,28 @@
   grid-template-columns: repeat(16, minmax(0, 1fr));
 }
 
-/* 押せる範囲は時刻どおりの幅にし、見える面だけを内側に置く */
 .slot {
   grid-row: 1;
   container-type: inline-size;
+}
+
+/* 押せる範囲は時刻どおりの幅にし、見える面だけを内側に置く */
+.entry {
+  display: block;
+  width: 100%;
+  height: 100%;
   padding: 10px 4px 11px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+button.entry {
+  cursor: pointer;
+}
+
+.entry:focus-visible {
+  outline: none;
 }
 
 .face {
@@ -106,6 +123,11 @@
   white-space: nowrap;
 }
 
+.entry:focus-visible .face {
+  outline: var(--focus);
+  outline-offset: 1px;
+}
+
 .time,
 .status {
   font-size: var(--note);
@@ -120,20 +142,20 @@
   text-overflow: ellipsis;
 }
 
-/* 短い枠では、終了時刻、名称、開始時刻の順に省く。幅の条件は、枠の余白を除いた、面の幅 */
-@container (max-width: 102px) {
+/* 短い枠では、終了時刻、名称、開始時刻の順に省く。幅の条件は、押せる範囲の幅 */
+@container (max-width: 110px) {
   .end {
     display: none;
   }
 }
 
-@container (max-width: 72px) {
+@container (max-width: 80px) {
   .name {
     display: none;
   }
 }
 
-@container (max-width: 56px) {
+@container (max-width: 64px) {
   .face {
     padding-left: 5px;
   }

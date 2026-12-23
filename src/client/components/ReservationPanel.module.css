@@ -1,0 +1,60 @@
+.fields {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.fields > dt,
+.fields > dd {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  line-height: 24px;
+}
+
+.fields > dt {
+  color: var(--ink-sub);
+  font-size: var(--note);
+}
+
+.fields > dd {
+  padding-left: calc(2 * var(--space));
+  font-size: var(--text-large);
+  /* 長い英数字も、途中で折り返して全部見せる */
+  overflow-wrap: anywhere;
+}
+
+.unbroken {
+  display: inline-block;
+}
+
+.multiline {
+  white-space: pre-wrap;
+}
+
+.status {
+  display: inline-block;
+  padding-inline: 8px 12px;
+  border-left: 4px solid var(--status-line);
+  border-radius: var(--radius-small);
+  background: var(--status-background);
+  color: var(--status-ink);
+  font-size: var(--text);
+  font-weight: 700;
+}
+
+.history {
+  margin-top: calc(3 * var(--space));
+}
+
+.history > h3 {
+  font-size: var(--text);
+}
+
+.history li {
+  display: flex;
+  gap: calc(2 * var(--space));
+  margin-top: var(--space);
+}
+
+.occurredAt {
+  color: var(--ink-sub);
+}

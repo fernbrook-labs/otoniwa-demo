@@ -1,5 +1,15 @@
 import { type ComponentProps, type MouseEvent, useSyncExternalStore } from 'react';
 
+/** 画面の上に開くパネル。 */
+export type PanelState = { name: 'reservation'; number: string };
+
+/** ブラウザの履歴に持つ内容。パネルを開いていなければ null。 */
+type HistoryState = {
+  panel: PanelState;
+  /** パネルを開いたボタンの id */
+  openerId: string;
+} | null;
+
 const STORAGE_KEY = 'otoniwa.lastSearches';
 
 /** 画面の経路ごとの、最後に見ていたURLの引数。 */
@@ -7,6 +17,9 @@ type LastSearches = Readonly<Record<string, string>>;
 
 const listeners = new Set<() => void>();
 let lastSearches = readLastSearches();
+let historyState: HistoryState = window.history.state;
+/** パネルを閉じるために、履歴を戻している途中か */
+let isClosing = false;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -14,6 +27,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 function handleMove(): void {
+  isClosing = false;
+  historyState = window.history.state;
   rememberSearch();
   for (const listener of listeners) listener();
 }
@@ -64,6 +79,36 @@ export function navigate(to: string, { replace = false } = {}): void {
   if (replace) window.history.replaceState(null, '', to);
   else window.history.pushState(null, '', to);
   handleMove();
+}
+
+/** 開いているパネル。なければ null。再読込しても、開いたまま残る。 */
+export function usePanel(): PanelState | null {
+  return useSyncExternalStore(subscribe, () => historyState?.panel ?? null);
+}
+
+/** 開いているパネルを開いたボタンの id。 */
+export function openerIdOfPanel(): string | null {
+  return historyState?.openerId ?? null;
+}
+
+/** パネルを開く。ブラウザの「戻る」で閉じられるように、履歴を1つ増やす。 */
+export function openPanel(opener: HTMLElement, panel: PanelState): void {
+  if (isClosing) return;
+  // Safari は、押したボタンにフォーカスを移さない。閉じたときに、ここへ戻るようにする
+  opener.focus({ preventScroll: true });
+  window.history.pushState({ panel, openerId: opener.id } satisfies HistoryState, '');
+  handleMove();
+}
+
+/**
+ * パネルを閉じる。ブラウザの「戻る」と同じ道を通すので、余分な履歴は残らない。
+ *
+ * 戻り終わるのは少しあとになる。その前に続けて呼ばれても、戻りすぎないようにする。
+ */
+export function closePanel(): void {
+  if (!historyState || isClosing) return;
+  isClosing = true;
+  window.history.back();
 }
 
 type LinkProps = Omit<ComponentProps<'a'>, 'href' | 'onClick'> & { to: string };

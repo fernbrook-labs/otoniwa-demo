@@ -90,6 +90,11 @@ export function formatMonthDay(date: string): string {
   return `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日（${weekday}）`;
 }
 
+/** 日時を「2027年1月16日（土）12:15」にする。 */
+export function formatDateTime(dateTime: string): string {
+  return formatDate(dateTime.slice(0, 10)) + dateTime.slice(11, 16);
+}
+
 /** 日時を「1月16日（土）12:15」にする。 */
 export function formatClock(dateTime: string): string {
   return `${formatMonthDay(dateTime.slice(0, 10))}${dateTime.slice(11, 16)}`;

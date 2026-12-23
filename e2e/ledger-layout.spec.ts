@@ -25,7 +25,7 @@ function entryIn(page: Page, listName: string, text: string): Locator {
 
 /** 枠や項目のうち、色の付いた面。 */
 function faceOf(entry: Locator, isWide: boolean): Locator {
-  return isWide ? entry.locator('> span') : entry;
+  return entry.locator(isWide ? '> * > span' : '> *');
 }
 
 test.describe('幅1440pxの時間割', () => {
@@ -54,6 +54,7 @@ test.describe('幅1440pxの時間割', () => {
       const face = await boxOf(faceOf(entry, true));
       expect(face.x - box.x).toBeCloseTo(4, 1);
       expect(box.width - face.width).toBeCloseTo(8, 1);
+      expect(face.height).toBe(91);
     });
   }
 

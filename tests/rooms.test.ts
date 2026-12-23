@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { priceOf, ROOMS } from '../src/shared/rooms.ts';
+import { formatPrice, priceOf, ROOMS } from '../src/shared/rooms.ts';
 
 test('4室の定員と30分料金', () => {
   expect(ROOMS).toEqual([
@@ -17,4 +17,10 @@ test.each([
   ['D', 180, 10800],
 ] as const)('%s室%d分は%d円', (room, minutes, expected) => {
   expect(priceOf(room, minutes)).toBe(expected);
+});
+
+test('料金は、3桁ごとに区切って「円」を付ける', () => {
+  expect(formatPrice(3000)).toBe('3,000円');
+  expect(formatPrice(10800)).toBe('10,800円');
+  expect(formatPrice(0)).toBe('0円');
 });

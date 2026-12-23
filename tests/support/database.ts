@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Database, openDatabase } from '../../src/server/database.ts';
-import type { Maintenance, Reservation } from '../../src/shared/api.ts';
+import type { Maintenance, Reservation, ReservationEvent } from '../../src/shared/api.ts';
 
 /** 試験のあいだだけ使うフォルダー。 */
 export function makeTemporaryDir(): string {
@@ -70,6 +70,18 @@ export function insertReservation(
     )
     .run(row);
   return Number(lastInsertRowid);
+}
+
+/** 予約の操作履歴をSQLで直接入れる。 */
+export function insertEvent(
+  db: Database,
+  reservationId: number,
+  event: Omit<ReservationEvent, 'id'>,
+): void {
+  const changes = event.type === 'changed' ? '{}' : null;
+  db.prepare(
+    'INSERT INTO reservation_events (reservation_id, type, occurred_at, changes) VALUES (?, ?, ?, ?)',
+  ).run(reservationId, event.type, event.occurredAt, changes);
 }
 
 /** 整備をSQLで直接入れて、idを返す。 */

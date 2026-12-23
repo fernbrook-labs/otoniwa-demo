@@ -45,8 +45,11 @@ export function Calendar({ date, today, hasToday, onSelect, onClose }: CalendarP
     focusCursor(dialog);
   }, []);
 
-  // 部品を先に外すと、日付のボタンにフォーカスが戻らない。外すのは onClose を受けてからにする
-  const close = () => dialogRef.current?.close();
+  // 先に <dialog> を閉じて、日付のボタンにフォーカスを戻す。そのあとなら、部品を外してもよい
+  const close = () => {
+    dialogRef.current?.close();
+    onClose();
+  };
 
   const select = (selected: string | null) => {
     close();
@@ -58,6 +61,8 @@ export function Calendar({ date, today, hasToday, onSelect, onClose }: CalendarP
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    // Alt+← で前の画面に戻る操作などは、ブラウザに任せる
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const days = DAYS_BY_KEY.get(event.key);
     if (!days || !dialogRef.current) return;
     event.preventDefault();

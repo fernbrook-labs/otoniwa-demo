@@ -7,12 +7,19 @@
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr) 60px;
   align-items: center;
+  width: 100%;
   min-height: 66px;
-  padding-left: 11px;
+  padding: 0 0 0 11px;
+  border: 0;
   border-left: 4px solid var(--status-line);
   border-radius: var(--radius-small);
   background: var(--status-background);
   color: var(--status-ink);
+  text-align: left;
+}
+
+button.item {
+  cursor: pointer;
 }
 
 .time > span {

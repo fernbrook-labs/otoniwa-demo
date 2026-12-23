@@ -3,7 +3,8 @@ import { SCREENS, type ScreenPath } from '../shared/screens.ts';
 import styles from './App.module.css';
 import { type ServerClock, useServerClock } from './clock.ts';
 import { Header } from './components/Header.tsx';
-import { usePathname } from './router.tsx';
+import { ReservationPanel } from './components/ReservationPanel.tsx';
+import { usePanel, usePathname } from './router.tsx';
 import { LedgerScreen } from './screens/LedgerScreen.tsx';
 import { MaintenanceScreen } from './screens/MaintenanceScreen.tsx';
 import { SalesScreen } from './screens/SalesScreen.tsx';
@@ -18,6 +19,7 @@ const COMPONENTS: Record<ScreenPath, ComponentType<{ clock: ServerClock }>> = {
 
 export function App() {
   const pathname = usePathname();
+  const panel = usePanel();
   const clock = useServerClock();
   const current = SCREENS.find(({ path }) => path === pathname)?.path ?? '/';
   const Screen = COMPONENTS[current];
@@ -25,9 +27,10 @@ export function App() {
   return (
     <>
       <Header current={current} now={clock.now} />
-      <main className={styles.main}>
+      <main className={styles.main} tabIndex={-1}>
         <Screen clock={clock} />
       </main>
+      {panel?.name === 'reservation' && <ReservationPanel number={panel.number} />}
     </>
   );
 }

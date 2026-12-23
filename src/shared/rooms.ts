@@ -15,6 +15,11 @@ export function roomOf(id: RoomId): Room {
   return room;
 }
 
+/** 「3,000円」 */
+export function formatPrice(price: number): string {
+  return `${price.toLocaleString('ja-JP')}円`;
+}
+
 /** 予約の料金（円）。予約は30分単位なので、必ず整数になる。 */
 export function priceOf(id: RoomId, minutes: number): number {
   return (roomOf(id).pricePer30Minutes * minutes) / 30;

@@ -1,0 +1,63 @@
+/* display は付けない。付けると、閉じても消えない */
+.panel {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  background: var(--sheet);
+  color: inherit;
+  /* 端まで送っても、後ろの画面を動かさない */
+  overscroll-behavior: contain;
+}
+
+html:has(.panel[open]) {
+  overflow: hidden;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding-inline: calc(2 * var(--space));
+  border-bottom: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+.header > h2 {
+  font-size: 17px;
+}
+
+.body {
+  padding: calc(2 * var(--space)) calc(2 * var(--space)) calc(4 * var(--space));
+}
+
+@media (min-width: 1024px) {
+  .panel {
+    left: auto;
+    width: 440px;
+    border-left: 1px solid var(--line);
+    border-radius: var(--radius-large) 0 0 var(--radius-large);
+  }
+
+  /* スクロールバーが消えて、後ろの台帳が横に揺れるのを防ぐ */
+  html:has(.panel[open]) {
+    overflow: visible;
+  }
+
+  .header {
+    padding-inline: calc(3 * var(--space));
+  }
+
+  .body {
+    padding: calc(3 * var(--space)) calc(3 * var(--space)) calc(5 * var(--space));
+  }
+}

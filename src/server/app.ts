@@ -1,12 +1,13 @@
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import type { ClockResponse, LedgerResponse } from '../shared/api.ts';
+import type { ClockResponse, LedgerResponse, ReservationDetailResponse } from '../shared/api.ts';
 import { isDate } from '../shared/datetime.ts';
 import { SCREENS } from '../shared/screens.ts';
 import type { Clock } from './clock.ts';
 import type { Database } from './database.ts';
 import { ApiError, invalidInput } from './errors.ts';
 import { readLedger } from './ledger.ts';
+import { readReservationDetail } from './reservations.ts';
 
 interface AppOptions {
   clock: Clock;
@@ -24,6 +25,15 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
 
   app.get('/api/clock', (): ClockResponse => ({ now: clock.now(), fixed: clock.fixed }));
   app.get('/api/ledger', (request): LedgerResponse => readLedger(db, readDate(request.query)));
+
+  app.get<{ Params: { number: string } }>(
+    '/api/reservations/:number',
+    (request): ReservationDetailResponse => {
+      const detail = readReservationDetail(db, request.params.number);
+      if (!detail) throw new ApiError('not_found', 'この番号の予約は見つかりません。');
+      return detail;
+    },
+  );
 
   // 決めた経路のほかは、静的ファイルの処理に渡さずに404にする
   app.all('/api/*', (_request, reply) => reply.callNotFound());
