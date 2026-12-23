@@ -5,6 +5,8 @@ import {
   checkBookingDate,
   earliestStartTime,
   PEOPLE,
+  parseReservationInput,
+  type ReservationDraft,
   START_TIMES,
 } from '../src/shared/booking.ts';
 
@@ -102,6 +104,8 @@ describe('条件の検査', () => {
     };
     expect(check({ startTime: '' }, now)).toEqual(expected);
     expect(check({ startTime: '17:00', durationMinutes: 60 }, now)).toEqual(expected);
+    // 短くしても受け付けられないので、利用時間の理由は出さない
+    expect(check({ startTime: '17:00', durationMinutes: 90 }, now)).toEqual(expected);
   });
 
   test.each(['09:30', '13:15', '17:30', '18:00', '9:30', '', '25:00', '13:00:00'])(
@@ -135,5 +139,58 @@ describe('条件の検査', () => {
   test('正しくない項目が複数あれば、すべて返す', () => {
     const conditions = { date: '', startTime: '', durationMinutes: 0, people: 0 };
     expect(wrongFields(conditions)).toEqual(['date', 'startTime', 'durationMinutes', 'people']);
+  });
+});
+
+describe('登録する内容の検査', () => {
+  const DRAFT: ReservationDraft = { ...CONDITIONS, room: 'D', groupName: '夜風', memo: '' };
+
+  function parse(changes: Partial<ReservationDraft>) {
+    return parseReservationInput({ ...DRAFT, ...changes }, NOW);
+  }
+
+  test('正しければ、前後の空白を除いた内容を返す', () => {
+    const { input, errors } = parse({ groupName: '　夜 風\n', memo: ' 椅子を2脚\n追加　' });
+    expect(errors).toBeNull();
+    expect(input).toEqual({ ...DRAFT, groupName: '夜 風', memo: '椅子を2脚\n追加' });
+  });
+
+  test.each([
+    ['A', 4],
+    ['B', 6],
+    ['C', 8],
+    ['D', 10],
+  ])('%s室は%d人まで', (room, capacity) => {
+    expect(parse({ room, people: capacity }).errors).toBeNull();
+    if (capacity === 10) return;
+    expect(parse({ room, people: capacity + 1 }).errors).toEqual({
+      people: `${room}室の定員は${capacity}人です。人数か部屋を変えてください。`,
+    });
+  });
+
+  test.each([null, '', 'E', 'a'])('部屋が %j なら、部屋の理由を返す', (room) => {
+    expect(parse({ room }).errors).toEqual({ room: '部屋を選んでください。' });
+  });
+
+  test.each([
+    ['', '団体名を入力してください。'],
+    ['　 \n', '団体名を入力してください。'],
+    ['夜\n風', '団体名には、改行を入れられません。'],
+    ['夜'.repeat(41), '団体名は40文字までです。いまは41文字あります。'],
+    ['🎸'.repeat(41), '団体名は40文字までです。いまは41文字あります。'],
+  ])('団体名 %j は、理由を付けて拒否する', (groupName, reason) => {
+    expect(parse({ groupName })).toEqual({ input: null, errors: { groupName: reason } });
+  });
+
+  test('メモは200文字まで', () => {
+    expect(parse({ memo: '🎸'.repeat(200) }).errors).toBeNull();
+    expect(parse({ memo: '夜'.repeat(201) }).errors).toEqual({
+      memo: 'メモは200文字までです。いまは201文字あります。',
+    });
+  });
+
+  test('条件、部屋、団体名、メモの理由を、まとめて返す', () => {
+    const { errors } = parse({ people: 0, room: null, groupName: '', memo: '夜'.repeat(201) });
+    expect(Object.keys(errors ?? {})).toEqual(['people', 'room', 'groupName', 'memo']);
   });
 });

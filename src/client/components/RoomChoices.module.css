@@ -62,3 +62,9 @@
   color: var(--ink-sub);
   font-size: var(--text);
 }
+
+.error {
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: var(--note);
+}

@@ -1,3 +1,4 @@
+import { useFocusFallback } from '../focus.ts';
 import { openPanel } from '../router.tsx';
 import styles from './AddReservationButton.module.css';
 
@@ -9,8 +10,11 @@ interface AddReservationButtonProps {
 
 /** 予約の追加を始めるボタン。 */
 export function AddReservationButton({ id, date }: AddReservationButtonProps) {
+  // 予約がない日の画面のボタンは、予約を登録するとなくなる
+  const ref = useFocusFallback<HTMLButtonElement>();
   return (
     <button
+      ref={ref}
       type="button"
       id={id}
       className={styles.button}

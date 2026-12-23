@@ -4,6 +4,7 @@ import styles from './App.module.css';
 import { type ServerClock, useServerClock } from './clock.ts';
 import { Header } from './components/Header.tsx';
 import { NewReservationPanel } from './components/NewReservationPanel.tsx';
+import { Notice } from './components/Notice.tsx';
 import { ReservationPanel } from './components/ReservationPanel.tsx';
 import { usePanel, usePathname } from './router.tsx';
 import { LedgerScreen } from './screens/LedgerScreen.tsx';
@@ -29,6 +30,7 @@ export function App() {
     <>
       <Header current={current} now={clock.now} />
       <main className={styles.main} tabIndex={-1}>
+        <Notice />
         <Screen clock={clock} />
       </main>
       {panel?.name === 'reservation' && <ReservationPanel number={panel.number} />}

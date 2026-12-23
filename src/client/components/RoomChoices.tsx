@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { AvailabilityResponse } from '../../shared/api.ts';
 import type { BookingConditions } from '../../shared/booking.ts';
 import { addMinutes, formatMonthDay } from '../../shared/datetime.ts';
@@ -11,14 +12,26 @@ interface RoomChoicesProps {
   conditions: BookingConditions | null;
   search: ApiResult<AvailabilityResponse>;
   selected: RoomId | null;
+  /** 選んでいたのに、候補から外れた部屋 */
+  lost: RoomId | null;
+  /** 選んでいないことを知らせる文 */
+  error: string | undefined;
   onSelect: (room: RoomId) => void;
 }
 
 /** 条件に合う部屋の候補。1室を選ぶ。 */
-export function RoomChoices({ conditions, search, selected, onSelect }: RoomChoicesProps) {
+export function RoomChoices(props: RoomChoicesProps) {
+  const { conditions, search, selected, lost, error, onSelect } = props;
   const rooms = search.data?.rooms;
+  const errorId = useId();
+  // 調べている間は、選んだ部屋が候補に残るか分からないので、理由も出さない
+  const shownError = rooms && error;
   return (
-    <fieldset className={styles.rooms}>
+    <fieldset
+      className={styles.rooms}
+      tabIndex={-1}
+      aria-describedby={shownError ? errorId : undefined}
+    >
       <legend>部屋</legend>
       {search.failed && (
         <LoadNotice
@@ -39,7 +52,12 @@ export function RoomChoices({ conditions, search, selected, onSelect }: RoomChoi
             <>
               <span>{describeTime(conditions)}</span>
               {rooms.length > 0 ? (
-                <span>空き {rooms.length} 室</span>
+                <>
+                  <span>空き {rooms.length} 室</span>
+                  {lost && !rooms.some(({ room }) => room === lost) && (
+                    <strong>{lost}室は、この条件では選べません</strong>
+                  )}
+                </>
               ) : (
                 <strong>条件に合う空室がありません</strong>
               )}
@@ -71,6 +89,11 @@ export function RoomChoices({ conditions, search, selected, onSelect }: RoomChoi
           <span className={styles.price}>{formatPrice(price)}</span>
         </label>
       ))}
+      {shownError && (
+        <p id={errorId} className={styles.error}>
+          {shownError}
+        </p>
+      )}
     </fieldset>
   );
 }

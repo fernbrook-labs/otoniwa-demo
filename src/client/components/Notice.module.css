@@ -1,0 +1,43 @@
+/* 台帳をスクロールしていても見えるように、画面の上に固定する */
+.notice {
+  position: sticky;
+  z-index: 1;
+  top: var(--space);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(2 * var(--space));
+  margin-bottom: calc(2 * var(--space));
+  padding: var(--space) calc(2 * var(--space));
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+/* 確定のボタンを続けて2回押したときに、2回目が後ろの台帳に当たるのを防ぐ */
+.notice::before {
+  position: fixed;
+  inset: 0;
+  animation: vanish 0s 0.5s both;
+  content: "";
+}
+
+@keyframes vanish {
+  to {
+    visibility: hidden;
+  }
+}
+
+.notice > p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(2 * var(--space));
+}
+
+.warning {
+  color: var(--accent);
+}
+
+.notice > button {
+  flex: none;
+}

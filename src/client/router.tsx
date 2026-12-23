@@ -10,6 +10,8 @@ export type PanelState =
       /** 台帳の空きマスから開いたときの、部屋と開始時刻 */
       room?: RoomId;
       startTime?: string;
+      /** 入力を終えて、確認しているところか */
+      isConfirming?: boolean;
     };
 
 /** ブラウザの履歴に持つ内容。パネルを開いていなければ null。 */
@@ -17,6 +19,8 @@ type HistoryState = {
   panel: PanelState;
   /** パネルを開いたボタンの id */
   openerId: string;
+  /** パネルの中の、1つ前の段階。開いた直後は null */
+  previous: HistoryState;
 } | null;
 
 const STORAGE_KEY = 'otoniwa.lastSearches';
@@ -26,21 +30,67 @@ type LastSearches = Readonly<Record<string, string>>;
 
 const listeners = new Set<() => void>();
 let lastSearches = readLastSearches();
-let historyState: HistoryState = window.history.state;
-/** パネルを閉じるために履歴を戻している間だけ、戻れなかったときに備えるタイマーを持つ */
-let closing: number | undefined;
+let historyState: HistoryState = null;
+/** 履歴を戻している間だけ持つ */
+let moving: { to: HistoryState; onArrive: (() => void) | undefined; timer: number } | null = null;
+let isLocked = false;
 
-function subscribe(listener: () => void): () => void {
+/** 画面の移動やパネルの開閉のたびに呼ぶ関数を登録し、やめるための関数を返す。 */
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
 function handleMove(): void {
-  window.clearTimeout(closing);
-  closing = undefined;
   historyState = window.history.state;
   rememberSearch();
-  for (const listener of listeners) listener();
+  notify();
+}
+
+/** パネルの段階の数。開いていなければ0、開いた直後は1。 */
+function depthOf(state: HistoryState): number {
+  return state ? depthOf(state.previous) + 1 : 0;
+}
+
+/**
+ * 履歴を戻して、パネルの前の段階か、パネルを開く前に移る。
+ *
+ * 戻り終わるのは少しあとになる。その前に続けて呼ばれても、戻りすぎないようにする。
+ */
+function moveBack(to: HistoryState, onArrive?: () => void): void {
+  if (isLocked || moving) return;
+  // 閲覧履歴を消したあとなど、戻る先がなければ、その場で移る
+  const timer = window.setTimeout(() => {
+    window.history.replaceState(to, '');
+    finishMove();
+  }, 500);
+  moving = { to, onArrive, timer };
+  window.history.go(depthOf(to) - depthOf(historyState));
+}
+
+function finishMove(): void {
+  const finished = moving;
+  moving = null;
+  window.clearTimeout(finished?.timer);
+  handleMove();
+  finished?.onArrive?.();
+}
+
+function handlePopState(): void {
+  const depth = depthOf(window.history.state);
+  if (moving) {
+    if (depth === depthOf(moving.to)) finishMove();
+    return;
+  }
+  const current = depthOf(historyState);
+  // 確認などの段階は、前の段階の入力がないと表示できない。「進む」や再読込では、そこに移らない
+  const allowed = isLocked ? current : Math.min(depth, Math.max(current, 1));
+  if (depth === allowed) handleMove();
+  else window.history.go(allowed - depth);
 }
 
 function rememberSearch(): void {
@@ -62,7 +112,8 @@ function readLastSearches(): LastSearches {
 }
 
 rememberSearch();
-window.addEventListener('popstate', handleMove);
+window.addEventListener('popstate', handlePopState);
+handlePopState();
 
 /** いま開いている経路。 */
 export function usePathname(): string {
@@ -103,26 +154,50 @@ export function openerIdOfPanel(): string | null {
 
 /** パネルを開く。ブラウザの「戻る」で閉じられるように、履歴を1つ増やす。 */
 export function openPanel(opener: HTMLElement, panel: PanelState): void {
-  if (closing !== undefined) return;
+  if (moving) return;
   // Safari は、押したボタンにフォーカスを移さない。閉じたときに、ここへ戻るようにする
   opener.focus({ preventScroll: true });
-  window.history.pushState({ panel, openerId: opener.id } satisfies HistoryState, '');
+  pushPanel({ panel, openerId: opener.id, previous: null });
+}
+
+/** 開いているパネルを、次の段階に進める。「戻る」で、いまの段階に戻れる。 */
+export function advancePanel(panel: PanelState): void {
+  if (moving || !historyState) return;
+  pushPanel({ panel, openerId: historyState.openerId, previous: historyState });
+}
+
+function pushPanel(state: HistoryState): void {
+  window.history.pushState(state, '');
   handleMove();
+}
+
+/** パネルを1つ前の段階に戻す。開いた直後の段階なら閉じる。 */
+export function goBackInPanel(): void {
+  if (historyState) moveBack(historyState.previous);
 }
 
 /**
  * パネルを閉じる。ブラウザの「戻る」と同じ道を通すので、余分な履歴は残らない。
  *
- * 戻り終わるのは少しあとになる。その前に続けて呼ばれても、戻りすぎないようにする。
+ * 閉じ終わったら onClose を呼ぶ。
  */
-export function closePanel(): void {
-  if (!historyState || closing !== undefined) return;
-  closing = window.setTimeout(() => {
-    // 閲覧履歴を消したあとなど、戻る先がなければ、その場で閉じる
-    window.history.replaceState(null, '');
-    handleMove();
-  }, 500);
-  window.history.back();
+export function closePanel(onClose?: () => void): void {
+  if (historyState) moveBack(null, onClose);
+}
+
+/** パネルを閉じている途中か。 */
+export function isPanelClosing(): boolean {
+  return moving !== null && moving.to === null;
+}
+
+/** 確定操作の結果を待つ間、パネルを閉じたり、段階を変えたりできないようにする。 */
+export function lockPanel(locked: boolean): void {
+  isLocked = locked;
+  notify();
+}
+
+export function useIsPanelLocked(): boolean {
+  return useSyncExternalStore(subscribe, () => isLocked);
 }
 
 type LinkProps = Omit<ComponentProps<'a'>, 'href' | 'onClick'> & { to: string };

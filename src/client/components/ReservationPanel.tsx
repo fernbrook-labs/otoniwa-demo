@@ -8,6 +8,7 @@ import { PAYMENT_METHOD_NAMES } from '../../shared/payment.ts';
 import { formatPrice } from '../../shared/rooms.ts';
 import { useApi } from '../api.ts';
 import { STATUS_NAMES } from '../status.ts';
+import detailStyles from '../styles/details.module.css';
 import statusStyles from '../styles/status.module.css';
 import { LoadNotice } from './LoadNotice.tsx';
 import { Panel } from './Panel.tsx';
@@ -45,7 +46,7 @@ export function ReservationPanel({ number }: { number: string }) {
 function Fields({ reservation }: { reservation: Reservation }) {
   const { status, startTime, endTime, paymentMethod, settledAt, cancelReason } = reservation;
   return (
-    <dl className={styles.fields}>
+    <dl className={detailStyles.details}>
       <dt>予約番号</dt>
       <dd>{reservation.number}</dd>
       <dt>状態</dt>
@@ -54,8 +55,8 @@ function Fields({ reservation }: { reservation: Reservation }) {
       </dd>
       <dt>利用日時</dt>
       <dd>
-        <span className={styles.unbroken}>{formatDate(reservation.date)}</span>
-        <span className={styles.unbroken}>
+        <span className={detailStyles.unbroken}>{formatDate(reservation.date)}</span>
+        <span className={detailStyles.unbroken}>
           {startTime} – {endTime}
         </span>
       </dd>
@@ -66,7 +67,7 @@ function Fields({ reservation }: { reservation: Reservation }) {
       <dt>人数</dt>
       <dd>{reservation.people}人</dd>
       <dt>メモ</dt>
-      <dd className={styles.multiline}>{reservation.memo || 'なし'}</dd>
+      <dd className={detailStyles.multiline}>{reservation.memo || 'なし'}</dd>
       <dt>料金</dt>
       <dd>{formatPrice(reservation.price)}</dd>
       {paymentMethod && (
@@ -84,7 +85,7 @@ function Fields({ reservation }: { reservation: Reservation }) {
       {cancelReason && (
         <>
           <dt>キャンセルの理由</dt>
-          <dd className={styles.multiline}>{cancelReason}</dd>
+          <dd className={detailStyles.multiline}>{cancelReason}</dd>
         </>
       )}
     </dl>

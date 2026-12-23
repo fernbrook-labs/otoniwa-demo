@@ -41,6 +41,33 @@ export function FieldRow({ children }: { children: ReactNode }) {
   return <div className={styles.row}>{children}</div>;
 }
 
+interface TextFieldProps {
+  label: string;
+  error: string | undefined;
+  value: string;
+  onChange: (value: string) => void;
+  /** 改行のある長い文も入れられるようにするか */
+  multiline?: boolean;
+}
+
+/** 文を入力する欄。 */
+export function TextField({ label, error, value, onChange, multiline }: TextFieldProps) {
+  const Control = multiline ? 'textarea' : 'input';
+  return (
+    <Field label={label} error={error}>
+      {(control) => (
+        <Control
+          {...control}
+          aria-invalid={error !== undefined}
+          autoComplete="off"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
+  );
+}
+
 interface SelectFieldProps {
   label: string;
   error: string | undefined;

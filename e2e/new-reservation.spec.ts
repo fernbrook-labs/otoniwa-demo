@@ -1,8 +1,21 @@
 import type { Locator, Page } from '@playwright/test';
-import { formatDate, formatMonth } from '../src/shared/datetime.ts';
 import { insertReservation } from '../tests/support/database.ts';
 import { stopTimers } from './support/clock.ts';
 import { boxOf, expectNoHorizontalScroll, expectTouchable } from './support/layout.ts';
+import {
+  addButtonOf,
+  calendarOf,
+  dateButtonOf,
+  expectConditions,
+  expectRooms,
+  fill,
+  freeSlotOf,
+  freeSlotsOf,
+  openPanel,
+  panelOf,
+  roomOf,
+  selectDate,
+} from './support/new-reservation.ts';
 import { expect, test } from './support/test.ts';
 
 const DESKTOP = { width: 1440, height: 840 };
@@ -15,60 +28,6 @@ const ALL_ROOMS = [
   'C室定員8名4,500円',
   'D室定員10名5,400円',
 ];
-
-const panelOf = (page: Page) => page.getByRole('dialog', { name: '予約を追加' });
-const calendarOf = (panel: Locator) => panel.getByRole('dialog', { name: '日付を選ぶ' });
-const dateButtonOf = (panel: Locator) => panel.getByRole('button', { name: '利用日' });
-const roomOf = (panel: Locator, room: string) => panel.getByRole('radio', { name: `${room}室` });
-/** 予約を追加するボタン。予約がない日のスマートフォンの画面には、2つある。 */
-const addButtonOf = (page: Page) => page.getByRole('button', { name: '予約を追加' }).first();
-/** 台帳の空きマス。 */
-const freeSlotOf = (page: Page, room: string, time: string) =>
-  page.getByRole('button', { name: `${room}室 ${time}から予約` });
-const freeSlotsOf = (page: Page) => page.getByRole('button', { name: /から予約$/ });
-
-interface Conditions {
-  date?: string;
-  startTime?: string;
-  duration?: string;
-  people?: string;
-}
-
-async function openPanel(page: Page): Promise<Locator> {
-  await addButtonOf(page).click();
-  const panel = panelOf(page);
-  await expect(dateButtonOf(panel)).toBeVisible();
-  return panel;
-}
-
-async function selectDate(panel: Locator, date: string): Promise<void> {
-  await dateButtonOf(panel).click();
-  const calendar = calendarOf(panel);
-  while (!(await calendar.getByText(formatMonth(date), { exact: true }).isVisible())) {
-    await calendar.getByRole('button', { name: '次の月' }).click();
-  }
-  await calendar.getByRole('button', { name: formatDate(date) }).click();
-}
-
-async function fill(panel: Locator, { date, startTime, duration, people }: Conditions) {
-  if (date) await selectDate(panel, date);
-  if (startTime) await panel.getByLabel('開始時刻').selectOption(startTime);
-  if (duration) await panel.getByLabel('利用時間').selectOption(duration);
-  if (people) await panel.getByLabel('人数').selectOption(people);
-}
-
-async function expectConditions(panel: Locator, { date, startTime, duration, people }: Conditions) {
-  if (date) await expect(dateButtonOf(panel)).toHaveText(formatDate(date));
-  if (startTime) await expect(panel.getByLabel('開始時刻')).toHaveValue(startTime);
-  if (duration) await expect(panel.getByLabel('利用時間')).toHaveValue(duration);
-  if (people) await expect(panel.getByLabel('人数')).toHaveValue(people);
-}
-
-/** 部屋の候補を、上から順に「D室定員10名5,400円」の形で確かめる。 */
-async function expectRooms(panel: Locator, expected: string[]): Promise<void> {
-  const choices = panel.getByRole('group', { name: '部屋' }).locator('label');
-  await expect(choices).toHaveText(expected);
-}
 
 /** その欄だけに、正しくない理由が出ていて、候補を出していない。 */
 async function expectError(panel: Locator, label: string, reason: string | RegExp) {
@@ -299,9 +258,8 @@ test.describe('予約できない日時', () => {
 test.describe('時刻が進んだとき', () => {
   test('12:30を過ぎると、空きマスを消し、開いているパネルでは知らせる', async ({ page }) => {
     await stopTimers(page);
-    await page.route('**/api/clock', (route) =>
-      route.fulfill({ json: { now: '2027-01-16T12:29:30+09:00', fixed: false } }),
-    );
+    let now = '2027-01-16T12:29:30+09:00';
+    await page.route('**/api/clock', (route) => route.fulfill({ json: { now, fixed: false } }));
     await page.goto('/');
     await expect(freeSlotOf(page, 'C', '12:30')).toBeVisible();
     const panel = await openPanel(page);
@@ -313,6 +271,7 @@ test.describe('時刻が進んだとき', () => {
     await expect(page.locator('[id="C-12:30"]')).toHaveCount(1);
     await expectRooms(panel, ['D室定員10名5,400円']);
     await page.clock.runFor(1_000);
+    now = '2027-01-16T12:30:01+09:00';
     await expectError(panel, '開始時刻', /^12:30は、もう過ぎています。13:00以降/);
     await expectConditions(panel, { startTime: '12:30' });
 

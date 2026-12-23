@@ -3,6 +3,7 @@ import { isBefore, minutesBetween, timesFrom } from '../../shared/datetime.ts';
 import { CLOSING_TIME, OPENING_TIME, SLOT_MINUTES } from '../../shared/hours.ts';
 import { ROOMS, type Room, type RoomId } from '../../shared/rooms.ts';
 import type { Entry } from '../entries.ts';
+import { useFocusFallback } from '../focus.ts';
 import { openPanel } from '../router.tsx';
 import { STATUS_NAMES } from '../status.ts';
 import statusStyles from '../styles/status.module.css';
@@ -95,8 +96,11 @@ interface FreeSlotProps {
  * 1日に60個まで並ぶので、Tabキーでは止めない。キーボードでは「予約を追加」から選べる。
  */
 function FreeSlot({ room, date, time }: FreeSlotProps) {
+  // ここから開いて予約すると、閉じて戻ったあとに、このマスがなくなる
+  const ref = useFocusFallback<HTMLButtonElement>();
   return (
     <button
+      ref={ref}
       type="button"
       id={`${room}-${time}`}
       className={styles.free}

@@ -20,6 +20,12 @@
   text-align: left;
 }
 
+.control:is(textarea) {
+  min-height: 88px;
+  padding-block: 10px;
+  resize: vertical;
+}
+
 /* 押すと一覧やカレンダーが開く欄。右端に「▼」を描く。境目をぼかして、縁のぎざつきを抑える */
 .control:is(select, button) {
   padding-right: 28px;

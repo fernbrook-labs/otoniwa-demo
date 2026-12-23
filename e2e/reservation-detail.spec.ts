@@ -199,6 +199,16 @@ test.describe('フォーカス', () => {
   });
 });
 
+test('閉じると台帳を取り直し、開いている間のほかの端末の操作を反映する', async ({ page, db }) => {
+  await page.goto('/');
+  const panel = await openDetail(page, 'ソラマメ');
+  insertReservation(db, { room: 'D', startTime: '13:00', endTime: '14:30', groupName: '夜風' });
+  await panel.getByRole('button', { name: '閉じる' }).click();
+  await expect(page.getByText('予約 8 件')).toBeVisible();
+  await expect(entryOf(page, '夜風')).toBeVisible();
+  await expect(entryOf(page, 'ソラマメ')).toBeFocused();
+});
+
 test('開いている間に台帳から消えた予約は、閉じると画面の先頭に戻る', async ({ page, db }) => {
   await page.goto('/');
   await openDetail(page, '南風トリオ');

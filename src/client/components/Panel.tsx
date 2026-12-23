@@ -1,5 +1,13 @@
 import { type ReactNode, type SyntheticEvent, useLayoutEffect, useRef } from 'react';
-import { closePanel, openerIdOfPanel } from '../router.tsx';
+import { refresh } from '../api.ts';
+import { focusMain } from '../focus.ts';
+import {
+  closePanel,
+  goBackInPanel,
+  isPanelClosing,
+  openerIdOfPanel,
+  useIsPanelLocked,
+} from '../router.tsx';
 import buttonStyles from '../styles/button.module.css';
 import styles from './Panel.module.css';
 
@@ -17,6 +25,7 @@ interface PanelProps {
  */
 export function Panel({ title, children }: PanelProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const isLocked = useIsPanelLocked();
 
   // 後始末は、部品がDOMから外れる前に動かす。useEffect では遅く、フォーカスが戻らない
   useLayoutEffect(() => {
@@ -31,21 +40,28 @@ export function Panel({ title, children }: PanelProps) {
       // 再読込や画面の回転でボタンが作り直されると、ブラウザは元の場所に戻せない。
       // キャンセルなどでボタンがなくなっていれば、画面の先頭に戻す
       const opener = openerId ? document.getElementById(openerId) : null;
-      (opener ?? document.querySelector('main'))?.focus();
+      if (opener) opener.focus();
+      else focusMain();
+      // 開いている間に、自分かほかの端末の操作で変わったかもしれない
+      refresh();
     };
   }, []);
 
-  // Esc と、スマートフォンの「戻る」で起きる。閉じるのは、履歴が戻ってからにする
+  // Esc と、スマートフォンの「戻る」で起きる。表示を変えるのは、履歴が戻ってからにする
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     // React は、中に置いたカレンダーの cancel もここへ伝える
     if (event.target !== event.currentTarget) return;
     event.preventDefault();
-    closePanel();
+    goBackInPanel();
   };
 
   // 続けて Esc を押したときなど、ブラウザが止めさせずに閉じた場合にも、履歴を合わせる
   const handleClose = (event: SyntheticEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget && !event.currentTarget.open) closePanel();
+    const dialog = event.currentTarget;
+    if (event.target !== dialog || dialog.open) return;
+    closePanel();
+    // 確定の結果を待っているときと、前の段階に戻っている途中は、閉じない
+    if (!isPanelClosing()) dialog.showModal();
   };
 
   return (
@@ -58,7 +74,12 @@ export function Panel({ title, children }: PanelProps) {
     >
       <header className={styles.header}>
         <h2 id={TITLE_ID}>{title}</h2>
-        <button type="button" className={buttonStyles.outline} onClick={closePanel}>
+        <button
+          type="button"
+          className={buttonStyles.outline}
+          disabled={isLocked}
+          onClick={() => closePanel()}
+        >
           閉じる
         </button>
       </header>

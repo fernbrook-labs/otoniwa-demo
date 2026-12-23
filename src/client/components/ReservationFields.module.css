@@ -1,0 +1,8 @@
+.fields {
+  display: grid;
+  gap: calc(2 * var(--space));
+}
+
+fieldset + .fields {
+  margin-top: calc(3 * var(--space));
+}

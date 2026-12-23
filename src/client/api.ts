@@ -2,21 +2,29 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TIMEOUT = 10_000;
 
-/** サーバーから読む。10秒以内に成功の応答がなければ、例外を投げる。 */
-async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
+/** サーバーに要求し、JSONの応答を読む。10秒以内に読み終わらなければ、例外を投げる。 */
+export async function fetchJson(
+  path: string,
+  { signal, ...init }: RequestInit = {},
+): Promise<{ ok: boolean; body: unknown }> {
   // AbortSignal.any は、対象にしている古いブラウザで使えない
   const controller = new AbortController();
   const abort = () => controller.abort();
-  signal.addEventListener('abort', abort);
+  signal?.addEventListener('abort', abort);
   const timer = window.setTimeout(abort, TIMEOUT);
   try {
-    const response = await fetch(path, { signal: controller.signal });
-    if (!response.ok) throw new Error(`読み込めません（${response.status}）: ${path}`);
-    return (await response.json()) as T;
+    const response = await fetch(path, { ...init, signal: controller.signal });
+    return { ok: response.ok, body: await response.json() };
   } finally {
     window.clearTimeout(timer);
-    signal.removeEventListener('abort', abort);
+    signal?.removeEventListener('abort', abort);
   }
+}
+
+async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
+  const { ok, body } = await fetchJson(path, { signal });
+  if (!ok) throw new Error(`読み込めません: ${path}`);
+  return body as T;
 }
 
 interface ApiState<T> {
@@ -33,6 +41,13 @@ export interface ApiResult<T> extends ApiState<T> {
 }
 
 const INITIAL: ApiState<never> = { failed: false, loading: true };
+
+const loaders = new Set<() => void>();
+
+/** 画面に出している内容を、すべて読み直す。 */
+export function refresh(): void {
+  for (const load of loaders) load();
+}
 
 /**
  * 画面に出す内容を、サーバーから読む。path が null の間は待つ。
@@ -67,7 +82,11 @@ export function useApi<T>(path: string | null): ApiResult<T> {
 
   useEffect(() => {
     load();
-    return () => request.current?.abort();
+    loaders.add(load);
+    return () => {
+      loaders.delete(load);
+      request.current?.abort();
+    };
   }, [load]);
 
   useEffect(() => {

@@ -1,5 +1,10 @@
 import type { Reservation, ReservationDetailResponse, ReservationEvent } from '../shared/api.ts';
+import type { ReservationInput } from '../shared/booking.ts';
+import { addMinutes } from '../shared/datetime.ts';
+import { priceOf } from '../shared/rooms.ts';
 import type { Database } from './database.ts';
+import { conflict } from './errors.ts';
+import { findOccupiedRooms } from './slots.ts';
 
 type ReservationRow = Omit<Reservation, 'number'> & { id: number };
 
@@ -53,4 +58,30 @@ export function readReservationDetail(
       .all(row.id);
     return { reservation: toReservation(row), events };
   })();
+}
+
+/** 予約を登録し、作成の履歴を残す。枠がふさがっていれば、競合にする。書き込みの中で呼ぶ。 */
+export function createReservation(db: Database, input: ReservationInput, now: string): Reservation {
+  const { date, startTime, durationMinutes, room } = input;
+  const endTime = addMinutes(startTime, durationMinutes);
+  if (findOccupiedRooms(db, { date, startTime, endTime }).includes(room)) throw conflict();
+
+  const row = db
+    .prepare<unknown[], ReservationRow>(
+      `INSERT INTO reservations (status, room, date, start_time, end_time, group_name, people, memo,
+         price, created_at)
+       VALUES ('reserved', @room, @date, @startTime, @endTime, @groupName, @people, @memo,
+         @price, @now)
+       RETURNING ${COLUMNS}`,
+    )
+    .get({ ...input, endTime, price: priceOf(room, durationMinutes), now });
+  if (!row) throw new Error('登録した予約を読めません');
+  addEvent(db, row.id, 'created', now);
+  return toReservation(row);
+}
+
+function addEvent(db: Database, id: number, type: ReservationEvent['type'], now: string): void {
+  db.prepare(
+    'INSERT INTO reservation_events (reservation_id, type, occurred_at) VALUES (?, ?, ?)',
+  ).run(id, type, now);
 }

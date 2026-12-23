@@ -85,7 +85,19 @@ export interface AvailabilityResponse {
   rooms: AvailableRoom[];
 }
 
-export type ErrorCode = 'bad_request' | 'not_found' | 'invalid_input' | 'server_error';
+/** POST /api/reservations 要求は ReservationInput */
+export interface ReservationResponse {
+  reservation: Reservation;
+}
+
+/** GET /api/operations/{確定操作の番号} */
+export interface OperationResponse<T = unknown> {
+  /** その操作への応答。まだ反映されていなければ null */
+  response: T | null;
+}
+
+export type ErrorCode =
+  'bad_request' | 'not_found' | 'conflict' | 'not_allowed' | 'invalid_input' | 'server_error';
 
 export interface ErrorResponse {
   code: ErrorCode;

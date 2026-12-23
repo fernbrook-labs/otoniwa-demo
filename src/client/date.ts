@@ -25,9 +25,12 @@ export function useSelectedDate(clock: ServerClock): SelectedDate {
     select(date) {
       // 西暦9999年の次の日など、扱えない日付には動かない
       if (date !== null && !isDate(date)) return;
-      const { pathname } = window.location;
-      const isToday = date === null || date === today;
-      navigate(isToday ? pathname : `${pathname}?date=${date}`, { replace: true });
+      navigate(pathWithDate(window.location.pathname, date, today), { replace: true });
     },
   };
+}
+
+/** その日付を表示するURL。 */
+export function pathWithDate(pathname: string, date: string | null, today: string | null): string {
+  return date === null || date === today ? pathname : `${pathname}?date=${date}`;
 }

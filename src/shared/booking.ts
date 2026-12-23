@@ -8,9 +8,10 @@ import {
   timesFrom,
 } from './datetime.ts';
 import { CLOSING_TIME, OPENING_TIME, SLOT_MINUTES } from './hours.ts';
-import { ROOMS } from './rooms.ts';
+import { ROOMS, type RoomId } from './rooms.ts';
+import { hasLineBreak, lengthOf, trimText } from './text.ts';
 
-/** 予約の条件の決まり。画面とサーバーの両方で使う。 */
+/** 予約の入力の決まり。画面とサーバーの両方で使う。 */
 
 /** 選べる利用時間（分） */
 export const DURATIONS = [60, 90, 120, 150, 180];
@@ -26,6 +27,9 @@ export const PEOPLE = Array.from(
   (_, index) => index + 1,
 );
 
+export const GROUP_NAME_LENGTH = 40;
+export const MEMO_LENGTH = 200;
+
 /** 今日から何日後まで予約できるか */
 const LAST_DAY = 30;
 
@@ -37,8 +41,18 @@ export interface BookingConditions {
   people: number;
 }
 
+/** 予約として登録する内容。料金と終了時刻は、サーバーが条件から決める。 */
+export interface ReservationInput extends BookingConditions {
+  room: RoomId;
+  groupName: string;
+  memo: string;
+}
+
+/** 入力の途中の内容。 */
+export type ReservationDraft = Omit<ReservationInput, 'room'> & { room: string | null };
+
 /** 正しくない項目と、その理由。 */
-export type ConditionErrors = Partial<Record<keyof BookingConditions, string>>;
+export type InputErrors = Partial<Record<keyof ReservationInput, string>>;
 
 /** その日に最も早く始められる時刻。空室があるかは見ない。残っていなければ null。 */
 export function earliestStartTime(date: string, now: string): string | null {
@@ -65,8 +79,8 @@ export function checkBookingDate(date: string, now: string): string | null {
 export function checkBookingConditions(
   { date, startTime, durationMinutes, people }: BookingConditions,
   now: string,
-): ConditionErrors | null {
-  const errors: ConditionErrors = {};
+): InputErrors | null {
+  const errors: InputErrors = {};
 
   const dateError = checkBookingDate(date, now);
   if (dateError) errors.date = dateError;
@@ -85,7 +99,7 @@ export function checkBookingConditions(
   if (!DURATIONS.includes(durationMinutes)) {
     const range = `${DURATIONS[0]}分から${DURATIONS.at(-1)}分まで`;
     errors.durationMinutes = `利用時間は、${range}の、${SLOT_MINUTES}分単位で指定してください。`;
-  } else if (isListed && addMinutes(startTime, durationMinutes) > CLOSING_TIME) {
+  } else if (earliest && isListed && addMinutes(startTime, durationMinutes) > CLOSING_TIME) {
     errors.durationMinutes = `${startTime}から${durationMinutes}分では、${CLOSING_TIME}までに収まりません。利用時間を短くするか、開始時刻か利用日を変えてください。`;
   }
 
@@ -93,4 +107,41 @@ export function checkBookingConditions(
     errors.people = `人数は、${PEOPLE[0]}人から${PEOPLE.at(-1)}人までの整数で指定してください。`;
   }
   return Object.keys(errors).length > 0 ? errors : null;
+}
+
+type ParsedInput = { input: ReservationInput; errors: null } | { input: null; errors: InputErrors };
+
+/**
+ * 登録する内容を確かめる。
+ *
+ * すべて正しければ、団体名とメモの前後の空白を除いた内容を、input に入れて返す。
+ */
+export function parseReservationInput(draft: ReservationDraft, now: string): ParsedInput {
+  const groupName = trimText(draft.groupName);
+  const memo = trimText(draft.memo);
+  const room = ROOMS.find(({ id }) => id === draft.room);
+
+  const errors = checkBookingConditions(draft, now) ?? {};
+  if (!room) {
+    errors.room = '部屋を選んでください。';
+  } else if (!errors.people && draft.people > room.capacity) {
+    errors.people = `${room.id}室の定員は${room.capacity}人です。人数か部屋を変えてください。`;
+  }
+  if (!groupName) {
+    errors.groupName = '団体名を入力してください。';
+  } else if (hasLineBreak(groupName)) {
+    errors.groupName = '団体名には、改行を入れられません。';
+  } else if (lengthOf(groupName) > GROUP_NAME_LENGTH) {
+    errors.groupName = describeLength('団体名', groupName, GROUP_NAME_LENGTH);
+  }
+  if (lengthOf(memo) > MEMO_LENGTH) {
+    errors.memo = describeLength('メモ', memo, MEMO_LENGTH);
+  }
+
+  if (!room || Object.keys(errors).length > 0) return { input: null, errors };
+  return { input: { ...draft, room: room.id, groupName, memo }, errors: null };
+}
+
+function describeLength(name: string, text: string, limit: number): string {
+  return `${name}は${limit}文字までです。いまは${lengthOf(text)}文字あります。`;
 }
