@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { insertMaintenance } from '../tests/support/database.ts';
+import { expectTouchable } from './support/layout.ts';
 import { expect, test } from './support/test.ts';
 
 const DESKTOP = { width: 1440, height: 840 };
@@ -170,9 +171,7 @@ test.describe('読み込みと失敗', () => {
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
 
     const retry = page.getByRole('button', { name: 'もう一度読み込む' });
-    const box = await retry.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await expectTouchable(retry);
     await retry.click();
     await expect(page.getByText(failure)).toBeVisible();
     await expect(retry).toBeFocused();
@@ -215,6 +214,28 @@ test.describe('読み込みと失敗', () => {
     await page.unroute('**/api/clock');
     await page.getByRole('button', { name: 'もう一度読み込む' }).click();
     await expect(page.getByText('予約 7 件')).toBeVisible();
+  });
+
+  test('自動で取り直す間は失敗の文を残し、ボタンを押したときだけ読み込み中に変える', async ({
+    page,
+  }) => {
+    await stopTimers(page);
+    let requests = 0;
+    await page.route('**/api/clock', async (route) => {
+      requests += 1;
+      // 2回目からは応答を返さない
+      if (requests === 1) await route.abort();
+    });
+    await page.goto('/');
+    await expect(page.getByText(failure)).toBeVisible();
+    await page.clock.runFor(5_000);
+    await expect.poll(() => requests).toBe(2);
+    await expect(page.getByText(failure)).toBeVisible();
+    await expect(page.getByText('読み込み中です…')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'もう一度読み込む' }).click();
+    await expect(page.getByText('読み込み中です…')).toBeVisible();
+    await expect(page.getByText(failure)).toHaveCount(0);
   });
 });
 

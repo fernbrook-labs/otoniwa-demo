@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { insertMaintenance, insertReservation } from '../tests/support/database.ts';
+import { boxOf, expectNoHorizontalScroll, expectTouchable, textBoxOf } from './support/layout.ts';
 import { expect, test } from './support/test.ts';
 
 const DESKTOP = { width: 1440, height: 840 };
@@ -15,23 +16,6 @@ const COLORS = {
 const LONG_NAME =
   '夕暮れ時に集まって古い歌と新しい歌を続けて演奏する町内の音楽愛好会と仲間たち一同';
 
-async function boxOf(locator: Locator) {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error('表示されていません');
-  return box;
-}
-
-/** 文字そのものが占める範囲。要素の余白を含まない。length を渡すと、先頭からその文字数までを測る。 */
-function textBoxOf(locator: Locator, length?: number) {
-  return locator.evaluate((element, end) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    if (end !== undefined && element.firstChild) range.setEnd(element.firstChild, end);
-    const { left, right, top, bottom, width } = range.getBoundingClientRect();
-    return { left, right, top, bottom, width };
-  }, length);
-}
-
 function entryIn(page: Page, listName: string, text: string): Locator {
   return page
     .getByRole('list', { name: listName, exact: true })
@@ -42,11 +26,6 @@ function entryIn(page: Page, listName: string, text: string): Locator {
 /** 枠や項目のうち、色の付いた面。 */
 function faceOf(entry: Locator, isWide: boolean): Locator {
   return isWide ? entry.locator('> span') : entry;
-}
-
-async function expectNoHorizontalScroll(page: Page, width: number) {
-  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(scrollWidth).toBeLessThanOrEqual(width);
 }
 
 test.describe('幅1440pxの時間割', () => {
@@ -121,7 +100,6 @@ test.describe('幅1440pxの時間割', () => {
     await expect(entry.getByText('水色楽団')).toHaveCSS('font-size', '16px');
     await expect(entry.getByText('10:00')).toHaveCSS('font-size', '13px');
     await expect(entry.getByText('精算済')).toHaveCSS('font-size', '13px');
-    await expect(faceOf(entry, true)).toHaveCSS('border-top-right-radius', '6px');
     const timetable = page.getByRole('list', { name: '時間軸' }).locator('..');
     await expect(timetable).toHaveCSS('border-radius', '10px');
   });
@@ -131,7 +109,7 @@ for (const { width, isWide } of [
   { width: 1440, isWide: true },
   { width: 390, isWide: false },
 ]) {
-  test(`幅${width}pxで、状態の色が仕様2章と一致する`, async ({ page }) => {
+  test(`幅${width}pxで、状態の色と枠の形が仕様2章と一致する`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     for (const [room, name, status] of [
@@ -147,6 +125,7 @@ for (const { width, isWide } of [
       await expect(face).toHaveCSS('background-color', background);
       await expect(face).toHaveCSS('border-left-color', line);
       await expect(face).toHaveCSS('border-left-width', '4px');
+      await expect(face).toHaveCSS('border-radius', '6px');
       for (const text of [name, status]) {
         await expect(face.getByText(text)).toHaveCSS('color', ink);
       }
@@ -274,8 +253,6 @@ for (const width of [360, 1440]) {
     const button = page.getByRole('button', { name: '予約を追加' });
     await expect(button).toHaveCSS('background-color', 'rgb(182, 65, 37)');
     await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
-    const box = await boxOf(button);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.width).toBeGreaterThanOrEqual(44);
+    await expectTouchable(button);
   });
 }

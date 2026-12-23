@@ -99,7 +99,7 @@
   height: 100%;
   padding-left: 12px;
   border-left: 4px solid var(--status-line);
-  border-radius: 2px var(--radius-small) var(--radius-small) 2px;
+  border-radius: var(--radius-small);
   background: var(--status-background);
   color: var(--status-ink);
   line-height: 20px;

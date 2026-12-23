@@ -48,6 +48,18 @@ test.describe('日時を固定しない', () => {
       expect(await clock.textContent()).toBe(japanClock(Date.now() + 60_000));
     }).toPass({ timeout: 10_000 });
   });
+
+  test('開いたまま端末の時計が変わっても、10分後には正しい日時に戻る', async ({ page }) => {
+    await page.clock.install({ time: new Date('2020-06-01T00:00:00Z') });
+    const clock = page.getByRole('time');
+    await page.goto('/');
+    await expect(clock).toBeVisible();
+    await page.clock.setSystemTime(new Date('2020-06-01T03:00:00Z'));
+    await page.clock.runFor(10 * 60_000);
+    await expect(async () => {
+      expect(await clock.textContent()).toBe(japanClock(Date.now()));
+    }).toPass({ timeout: 10_000 });
+  });
 });
 
 test('日時を取得できなければ空けておき、5秒後に取り直す', async ({ page }) => {

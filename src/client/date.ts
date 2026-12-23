@@ -1,0 +1,33 @@
+import { isDate } from '../shared/datetime.ts';
+import type { ServerClock } from './clock.ts';
+import { navigate, useSearch } from './router.tsx';
+
+interface SelectedDate {
+  /** 表示する日付。決まるまでは null */
+  date: string | null;
+  /** サーバーの今日。時計を取得できるまでは null */
+  today: string | null;
+  /** 表示する日付を変える。null なら「今日」に戻す */
+  select: (date: string | null) => void;
+}
+
+/**
+ * 画面に表示する日付。URLの date に持ち、なければサーバーの今日にする。
+ *
+ * 今日を選んだときは date を外す。開いたまま日付が変わっても、新しい今日を表示するため。
+ */
+export function useSelectedDate(clock: ServerClock): SelectedDate {
+  const selected = new URLSearchParams(useSearch()).get('date');
+  const today = clock.now?.slice(0, 10) ?? null;
+  return {
+    date: selected && isDate(selected) ? selected : today,
+    today,
+    select(date) {
+      // 西暦9999年の次の日など、扱えない日付には動かない
+      if (date !== null && !isDate(date)) return;
+      const { pathname } = window.location;
+      const isToday = date === null || date === today;
+      navigate(isToday ? pathname : `${pathname}?date=${date}`, { replace: true });
+    },
+  };
+}

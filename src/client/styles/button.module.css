@@ -1,0 +1,13 @@
+/* 枠線だけのボタン。 */
+.outline {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 calc(2 * var(--space));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+  /* iPhoneで続けて押したときに、画面が拡大するのを防ぐ */
+  touch-action: manipulation;
+}

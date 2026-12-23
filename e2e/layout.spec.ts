@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { SCREENS } from '../src/shared/screens.ts';
+import { expectNoHorizontalScroll, expectTouchable } from './support/layout.ts';
 import { expect, test } from './support/test.ts';
 
 // 日時の文字が最も長くなる時刻
@@ -52,25 +53,29 @@ for (const width of [360, 390, 1023, 1024, 1440]) {
     for (const { path } of SCREENS) {
       await page.goto(path);
       await expect(page.getByRole('time')).toHaveText('12月31日（木）23:59');
-      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(scrollWidth).toBeLessThanOrEqual(width);
+      await expectNoHorizontalScroll(page, width);
     }
     for (const link of await page.getByRole('navigation').getByRole('link').all()) {
-      const box = await link.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(44);
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+      await expectTouchable(link);
     }
   });
 }
 
-test('キーボードでナビを順に移ると、フォーカスの位置が見える', async ({ page }) => {
-  await page.goto('/');
-  for (const { name } of SCREENS) {
-    await page.keyboard.press('Tab');
-    const link = page.getByRole('link', { name });
-    await expect(link).toBeFocused();
-    await expect(link).toHaveCSS('outline-style', 'solid');
-    await expect(link).toHaveCSS('outline-width', '3px');
-    await expect(link).toHaveCSS('outline-color', 'rgb(30, 53, 48)');
-  }
-});
+for (const width of [360, 1440]) {
+  test(`幅${width}pxで、キーボードでナビを順に移ると、フォーカスの位置が見える`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto('/');
+    for (const { name } of SCREENS) {
+      await page.keyboard.press('Tab');
+      const link = page.getByRole('link', { name });
+      await expect(link).toBeFocused();
+      await expect(link).toHaveCSS('outline-style', 'solid');
+      await expect(link).toHaveCSS('outline-width', '3px');
+      await expect(link).toHaveCSS('outline-color', 'rgb(30, 53, 48)');
+      // 画面の端に接するので、内側に付ける
+      await expect(link).toHaveCSS('outline-offset', '-3px');
+    }
+  });
+}

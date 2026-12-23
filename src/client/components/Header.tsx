@@ -1,6 +1,6 @@
 import { formatClock } from '../../shared/datetime.ts';
 import { SCREENS, type ScreenPath } from '../../shared/screens.ts';
-import { Link } from '../router.tsx';
+import { Link, useLastSearches } from '../router.tsx';
 import styles from './Header.module.css';
 import { Logo } from './Logo.tsx';
 
@@ -11,6 +11,8 @@ interface HeaderProps {
 }
 
 export function Header({ current, now }: HeaderProps) {
+  const lastSearches = useLastSearches();
+
   return (
     <header className={styles.header}>
       <p className={styles.brand}>
@@ -22,7 +24,7 @@ export function Header({ current, now }: HeaderProps) {
         {SCREENS.map(({ path, name }) => (
           <Link
             key={path}
-            to={path}
+            to={path + (lastSearches[path] ?? '')}
             className={styles.tab}
             aria-current={path === current ? 'page' : undefined}
           >

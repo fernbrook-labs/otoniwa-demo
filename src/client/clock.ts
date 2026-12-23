@@ -5,6 +5,7 @@ import { useApi } from './api.ts';
 
 const MINUTE = 60_000;
 const RETRY_DELAY = 5_000;
+const SYNCHRONIZE_INTERVAL = 10 * MINUTE;
 
 export interface ServerClock {
   /** サーバーの現在日時。分が変わるたびに更新する。取得できるまでは null */
@@ -20,6 +21,7 @@ export interface ServerClock {
  *
  * 端末の時計は、サーバーに尋ねてからの経過時間を測るためだけに使う。
  * 端末の日時やタイムゾーンがずれていても、表示は変わらない。
+ * 開いている間に端末の日時が直されるとずれるので、10分ごとに合わせ直す。
  */
 export function useServerClock(): ServerClock {
   const { data, failed, loading, reload } = useApi<ClockResponse>('/api/clock');
@@ -47,6 +49,11 @@ export function useServerClock(): ServerClock {
     const timer = window.setTimeout(reload, RETRY_DELAY);
     return () => window.clearTimeout(timer);
   }, [failed, loading, reload]);
+
+  useEffect(() => {
+    const timer = window.setInterval(reload, SYNCHRONIZE_INTERVAL);
+    return () => window.clearInterval(timer);
+  }, [reload]);
 
   return { now, failed, loading, synchronize: reload };
 }

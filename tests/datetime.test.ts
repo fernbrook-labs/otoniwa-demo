@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import {
+  addDays,
   formatClock,
   formatDate,
+  formatMonth,
   isDate,
   isLocalDateTime,
   minutesBetween,
   timesFrom,
   toDateTime,
+  weeksOf,
 } from '../src/shared/datetime.ts';
 
 describe('時刻を日本時間の日時にする', () => {
@@ -66,6 +69,64 @@ test.each([
   ['10:00', '18:00', 480],
 ])('%s から %s までは%d分', (startTime, endTime, expected) => {
   expect(minutesBetween(startTime, endTime)).toBe(expected);
+});
+
+describe('日付を動かす', () => {
+  test.each([
+    ['2027-01-16', 1, '2027-01-17'],
+    ['2027-01-31', 1, '2027-02-01'],
+    ['2026-12-31', 1, '2027-01-01'],
+    ['2028-02-28', 1, '2028-02-29'],
+    ['2027-01-01', -1, '2026-12-31'],
+    ['2028-03-01', -1, '2028-02-29'],
+    ['2027-01-16', 30, '2027-02-15'],
+    ['2027-01-16', 0, '2027-01-16'],
+  ])('%s の %i 日後は %s', (date, days, expected) => {
+    expect(addDays(date, days)).toBe(expected);
+  });
+
+  test('西暦9999年を越えると、日付とみなされない値になる', () => {
+    expect(isDate(addDays('9999-12-31', 1))).toBe(false);
+  });
+});
+
+describe('月を週に分ける', () => {
+  const daysOf = (date: string) =>
+    weeksOf(date).map((week) => week.map((day) => (day ? Number(day.slice(8)) : null)));
+
+  test('月の外のマスは空ける', () => {
+    expect(daysOf('2027-01-16')).toEqual([
+      [null, null, null, null, null, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16],
+      [17, 18, 19, 20, 21, 22, 23],
+      [24, 25, 26, 27, 28, 29, 30],
+      [31, null, null, null, null, null, null],
+    ]);
+  });
+
+  test('空きのない4週の月と、うるう年の2月', () => {
+    expect(daysOf('2026-02-10')).toEqual([
+      [1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17, 18, 19, 20, 21],
+      [22, 23, 24, 25, 26, 27, 28],
+    ]);
+    expect(daysOf('2028-02-01').at(-1)).toEqual([27, 28, 29, null, null, null, null]);
+  });
+
+  test('日付は、選んだ月のものになる', () => {
+    expect(weeksOf('2027-01-16').flat().filter(Boolean)).toHaveLength(31);
+    expect(weeksOf('2027-01-16')[0]?.[5]).toBe('2027-01-01');
+  });
+
+  test('西暦9999年12月も分けられる', () => {
+    expect(daysOf('9999-12-31').at(-1)).toEqual([26, 27, 28, 29, 30, 31, null]);
+  });
+});
+
+test('月は「2027年1月」と表示する', () => {
+  expect(formatMonth('2027-01-16')).toBe('2027年1月');
 });
 
 describe('時刻の一覧', () => {

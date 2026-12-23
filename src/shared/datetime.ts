@@ -6,7 +6,7 @@
  */
 
 const JAPAN_OFFSET = 9 * 60 * 60 * 1000;
-const WEEKDAYS = '日月火水木金土';
+export const WEEKDAYS = [...'日月火水木金土'];
 
 /** ミリ秒で表した時刻を、日時にする。秒未満は切り捨てる。 */
 export function toDateTime(time: number): string {
@@ -24,6 +24,30 @@ export function isLocalDateTime(text: string): boolean {
 /** 「2027-01-16」の形で、実在する日付か。 */
 export function isDate(text: string): boolean {
   return isLocalDateTime(`${text}T00:00:00`);
+}
+
+/** 日付を、決まった日数だけ動かす。 */
+export function addDays(date: string, days: number): string {
+  const day = toUtc(date);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** 日付のある月を、日曜から始まる週ごとに並べる。前後の月に当たるマスは null にする。 */
+export function weeksOf(date: string): (string | null)[][] {
+  const month = date.slice(0, 7);
+  const firstDay = `${month}-01`;
+  const weeks: (string | null)[][] = [];
+  for (let sunday = -toUtc(firstDay).getUTCDay(); sunday < 31; sunday += 7) {
+    const days = Array.from({ length: 7 }, (_, index) => addDays(firstDay, sunday + index));
+    const week = days.map((day) => (day.startsWith(month) ? day : null));
+    if (week.some((day) => day !== null)) weeks.push(week);
+  }
+  return weeks;
+}
+
+function toUtc(date: string): Date {
+  return new Date(`${date}T00:00:00Z`);
 }
 
 /** 同じ日の2つの時刻の間の分数。 */
@@ -47,12 +71,22 @@ function toMinutes(time: string): number {
 
 /** 「2027年1月16日（土）」 */
 export function formatDate(date: string): string {
-  return `${Number(date.slice(0, 4))}年${formatMonthDay(date)}`;
+  return formatYear(date) + formatMonthDay(date);
+}
+
+/** 「2027年1月」 */
+export function formatMonth(date: string): string {
+  return `${formatYear(date)}${Number(date.slice(5, 7))}月`;
+}
+
+/** 「2027年」 */
+export function formatYear(date: string): string {
+  return `${Number(date.slice(0, 4))}年`;
 }
 
 /** 「1月16日（土）」 */
 export function formatMonthDay(date: string): string {
-  const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+  const weekday = WEEKDAYS[toUtc(date).getUTCDay()];
   return `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日（${weekday}）`;
 }
 

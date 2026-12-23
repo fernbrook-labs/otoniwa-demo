@@ -34,6 +34,8 @@
   --note-small: 12px;
 
   --space: 8px;
+  /* 凡例の印だけに使う。小さいので、6pxでは円になる */
+  --radius-mark: 2px;
   --radius-small: 6px;
   --radius: 8px;
   --radius-large: 10px;

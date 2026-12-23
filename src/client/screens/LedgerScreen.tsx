@@ -1,12 +1,13 @@
 import type { LedgerResponse } from '../../shared/api.ts';
-import { formatDate } from '../../shared/datetime.ts';
 import { CLOSING_TIME, OPENING_TIME, SLOT_MINUTES } from '../../shared/hours.ts';
 import { useApi } from '../api.ts';
 import type { ServerClock } from '../clock.ts';
 import { AddReservationButton } from '../components/AddReservationButton.tsx';
+import { DateBar } from '../components/DateBar.tsx';
 import { EntryList } from '../components/EntryList.tsx';
 import { LoadNotice } from '../components/LoadNotice.tsx';
 import { Timetable } from '../components/Timetable.tsx';
+import { useSelectedDate } from '../date.ts';
 import { toEntries } from '../entries.ts';
 import { useIsWide } from '../media.ts';
 import { STATUS_NAMES } from '../status.ts';
@@ -14,27 +15,27 @@ import statusStyles from '../styles/status.module.css';
 import styles from './LedgerScreen.module.css';
 
 export function LedgerScreen({ clock }: { clock: ServerClock }) {
-  const today = clock.now?.slice(0, 10) ?? null;
-  const ledger = useApi<LedgerResponse>(today && `/api/ledger?date=${today}`);
+  const { date, today, select } = useSelectedDate(clock);
+  const ledger = useApi<LedgerResponse>(date && `/api/ledger?date=${date}`);
+  const { data } = ledger;
 
   return (
     <>
       <h1 className="visually-hidden">予約台帳</h1>
-      <div className={styles.dateRow}>
-        {today && <h2>{formatDate(today)}</h2>}
-        <div className={styles.add}>
-          <AddReservationButton />
-        </div>
+      <DateBar date={date} today={today} onSelect={select}>
+        <AddReservationButton />
+      </DateBar>
+      <div className={styles.content}>
+        {(!data || ledger.failed) && (
+          <LoadNotice
+            failed={date ? ledger.failed : clock.failed}
+            loading={date ? ledger.loading : clock.loading}
+            stale={data !== undefined}
+            onRetry={date ? ledger.reload : clock.synchronize}
+          />
+        )}
+        {data && <Ledger ledger={data} />}
       </div>
-      {ledger.data ? (
-        <Ledger ledger={ledger.data} />
-      ) : (
-        <LoadNotice
-          failed={today ? ledger.failed : clock.failed}
-          loading={today ? ledger.loading : clock.loading}
-          onRetry={today ? ledger.reload : clock.synchronize}
-        />
-      )}
     </>
   );
 }

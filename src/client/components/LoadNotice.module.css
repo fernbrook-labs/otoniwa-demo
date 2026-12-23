@@ -15,13 +15,3 @@
     visibility: hidden;
   }
 }
-
-.retry {
-  min-height: 44px;
-  padding-inline: calc(2 * var(--space));
-  border: 1px solid var(--ink-sub);
-  border-radius: var(--radius);
-  background: none;
-  font-weight: 700;
-  cursor: pointer;
-}

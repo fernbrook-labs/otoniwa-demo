@@ -33,6 +33,7 @@ const INITIAL: ApiState<never> = { failed: false, loading: true };
  * 画面に出す内容を、サーバーから読む。path が null の間は待つ。
  *
  * path が変わると、前の内容を捨てて読み込む。reload で読み直す間は、前の内容を残す。
+ * ほかのタブやウィンドウから戻ってきたときも、最新の内容に読み直す。
  */
 export function useApi<T>(path: string | null): ApiState<T> & { reload: () => void } {
   const [state, setState] = useState<ApiState<T> & { path: string | null }>({ ...INITIAL, path });
@@ -62,6 +63,19 @@ export function useApi<T>(path: string | null): ApiState<T> & { reload: () => vo
   useEffect(() => {
     load();
     return () => request.current?.abort();
+  }, [load]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    // 一部だけが隠れていたウィンドウに戻ったときは、visibilitychange が起きない
+    window.addEventListener('focus', load);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', load);
+    };
   }, [load]);
 
   // path が変わった直後の描画で、前の内容を見せない
