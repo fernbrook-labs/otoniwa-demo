@@ -1,7 +1,16 @@
 import { type ComponentProps, type MouseEvent, useSyncExternalStore } from 'react';
+import type { RoomId } from '../shared/rooms.ts';
 
 /** 画面の上に開くパネル。 */
-export type PanelState = { name: 'reservation'; number: string };
+export type PanelState =
+  | { name: 'reservation'; number: string }
+  | {
+      name: 'new-reservation';
+      date: string;
+      /** 台帳の空きマスから開いたときの、部屋と開始時刻 */
+      room?: RoomId;
+      startTime?: string;
+    };
 
 /** ブラウザの履歴に持つ内容。パネルを開いていなければ null。 */
 type HistoryState = {
@@ -18,8 +27,8 @@ type LastSearches = Readonly<Record<string, string>>;
 const listeners = new Set<() => void>();
 let lastSearches = readLastSearches();
 let historyState: HistoryState = window.history.state;
-/** パネルを閉じるために、履歴を戻している途中か */
-let isClosing = false;
+/** パネルを閉じるために履歴を戻している間だけ、戻れなかったときに備えるタイマーを持つ */
+let closing: number | undefined;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -27,7 +36,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 function handleMove(): void {
-  isClosing = false;
+  window.clearTimeout(closing);
+  closing = undefined;
   historyState = window.history.state;
   rememberSearch();
   for (const listener of listeners) listener();
@@ -93,7 +103,7 @@ export function openerIdOfPanel(): string | null {
 
 /** パネルを開く。ブラウザの「戻る」で閉じられるように、履歴を1つ増やす。 */
 export function openPanel(opener: HTMLElement, panel: PanelState): void {
-  if (isClosing) return;
+  if (closing !== undefined) return;
   // Safari は、押したボタンにフォーカスを移さない。閉じたときに、ここへ戻るようにする
   opener.focus({ preventScroll: true });
   window.history.pushState({ panel, openerId: opener.id } satisfies HistoryState, '');
@@ -106,8 +116,12 @@ export function openPanel(opener: HTMLElement, panel: PanelState): void {
  * 戻り終わるのは少しあとになる。その前に続けて呼ばれても、戻りすぎないようにする。
  */
 export function closePanel(): void {
-  if (!historyState || isClosing) return;
-  isClosing = true;
+  if (!historyState || closing !== undefined) return;
+  closing = window.setTimeout(() => {
+    // 閲覧履歴を消したあとなど、戻る先がなければ、その場で閉じる
+    window.history.replaceState(null, '');
+    handleMove();
+  }, 500);
   window.history.back();
 }
 

@@ -1,0 +1,4 @@
+.conditions {
+  display: grid;
+  gap: calc(2 * var(--space));
+}

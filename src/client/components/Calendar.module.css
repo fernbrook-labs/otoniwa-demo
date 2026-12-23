@@ -1,6 +1,6 @@
-/* 位置は、開くときに日付の行に合わせる */
+/* 位置は、開くときに親要素に合わせる */
 .dialog {
-  position: absolute;
+  position: fixed;
   inset: auto;
   max-width: none;
   margin: 0;

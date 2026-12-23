@@ -27,6 +27,11 @@ interface ApiState<T> {
   loading: boolean;
 }
 
+export interface ApiResult<T> extends ApiState<T> {
+  /** 読み直す */
+  reload: () => void;
+}
+
 const INITIAL: ApiState<never> = { failed: false, loading: true };
 
 /**
@@ -35,7 +40,7 @@ const INITIAL: ApiState<never> = { failed: false, loading: true };
  * path が変わると、前の内容を捨てて読み込む。reload で読み直す間は、前の内容を残す。
  * ほかのタブやウィンドウから戻ってきたときも、最新の内容に読み直す。
  */
-export function useApi<T>(path: string | null): ApiState<T> & { reload: () => void } {
+export function useApi<T>(path: string | null): ApiResult<T> {
   const [state, setState] = useState<ApiState<T> & { path: string | null }>({ ...INITIAL, path });
   const request = useRef<AbortController>(null);
 

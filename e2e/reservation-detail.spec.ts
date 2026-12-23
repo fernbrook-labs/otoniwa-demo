@@ -261,6 +261,31 @@ test.describe('ブラウザの履歴', () => {
     });
   }
 
+  test('戻る先の履歴がなくても閉じられる', async ({ page }) => {
+    await page.goto('/');
+    const popup = page.waitForEvent('popup');
+    await page.evaluate(() => window.open('/', '_blank', 'noopener'));
+    const alone = await popup;
+    await expect(entryOf(alone, '南風トリオ')).toBeVisible();
+    // 閲覧履歴を消したあとと同じように、パネルを開いた履歴だけを残す
+    await alone.evaluate(() => {
+      const panel = { name: 'reservation', number: 'R0003' };
+      window.history.replaceState({ panel, openerId: 'R0003' }, '');
+    });
+    await alone.reload();
+    await expect(fieldOf(panelOf(alone), '予約番号')).toHaveText('R0003');
+    expect(await alone.evaluate(() => window.history.length)).toBe(1);
+
+    await alone.keyboard.press('Escape');
+    await expect(panelOf(alone)).toHaveCount(0);
+    await expect(entryOf(alone, '南風トリオ')).toBeFocused();
+    // 閉じたあとは、いつもどおり開いて閉じられる
+    await openDetail(alone, 'ソラマメ');
+    await alone.keyboard.press('Escape');
+    await expect(panelOf(alone)).toHaveCount(0);
+    await expect(entryOf(alone, 'ソラマメ')).toBeFocused();
+  });
+
   test('「閉じる」を続けて2回押しても、台帳に残る', async ({ page }) => {
     await page.goto('/search');
     await page.getByRole('link', { name: '予約台帳' }).click();

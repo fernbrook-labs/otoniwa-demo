@@ -12,6 +12,8 @@
   border: 0;
   background: var(--sheet);
   color: inherit;
+  /* キーボードで戻ったとき、上に固定した見出しの裏に、欄が隠れないようにする */
+  scroll-padding-top: calc(var(--header-height) + 4 * var(--space));
   /* 端まで送っても、後ろの画面を動かさない */
   overscroll-behavior: contain;
 }

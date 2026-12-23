@@ -1,4 +1,11 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import {
   addDays,
@@ -29,21 +36,43 @@ const DAYS_BY_KEY = new Map([
   ['ArrowDown', 7],
 ]);
 
+/** カレンダーを開いているかと、ボタンに付ける操作。 */
+export function useCalendar() {
+  const [isOpen, setIsOpen] = useState(false);
+  const open = (event: MouseEvent<HTMLElement>) => {
+    // Safari は、押したボタンにフォーカスを移さない。閉じたときに、ここへ戻るようにする
+    event.currentTarget.focus();
+    setIsOpen(true);
+  };
+  return { isOpen, open, close: () => setIsOpen(false) };
+}
+
 /** 日付を選ぶ、1か月分のカレンダー。親要素のすぐ下に開く。 */
 export function Calendar({ date, today, hasToday, onSelect, onClose }: CalendarProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   /** いま指している日。表示する月も、Tabキーで止まる日も、この日で決まる */
   const [cursor, setCursor] = useState(date);
 
+  const weeks = weeksOf(cursor);
+  const daysInMonth = weeks.flat().filter((day) => day !== null);
+
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog?.parentElement || dialog.open) return;
-    const { left, bottom } = dialog.parentElement.getBoundingClientRect();
-    dialog.style.left = `${left + window.scrollX}px`;
-    dialog.style.top = `${bottom + window.scrollY + 8}px`;
+    if (!dialog || dialog.open) return;
     dialog.showModal();
+    place(dialog);
     focusCursor(dialog);
   }, []);
+
+  // 月を変えると、週の数で高さが変わる。描き直すたびに置き直す
+  useLayoutEffect(() => {
+    const update = () => {
+      if (dialogRef.current?.open) place(dialogRef.current);
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  });
 
   // 先に <dialog> を閉じて、日付のボタンにフォーカスを戻す。そのあとなら、部品を外してもよい
   const close = () => {
@@ -69,9 +98,6 @@ export function Calendar({ date, today, hasToday, onSelect, onClose }: CalendarP
     flushSync(() => move(addDays(cursor, days)));
     focusCursor(dialogRef.current);
   };
-
-  const weeks = weeksOf(cursor);
-  const daysInMonth = weeks.flat().filter((day) => day !== null);
 
   return (
     <dialog
@@ -149,6 +175,20 @@ export function Calendar({ date, today, hasToday, onSelect, onClose }: CalendarP
       </div>
     </dialog>
   );
+}
+
+/** 親要素や、画面の端との間隔 */
+const MARGIN = 8;
+
+/** 親要素のすぐ下に置く。画面からはみ出すときは、収まるところまでずらす。 */
+function place(dialog: HTMLDialogElement): void {
+  if (!dialog.parentElement) return;
+  const { left, bottom } = dialog.parentElement.getBoundingClientRect();
+  const { clientWidth } = document.documentElement;
+  const maxLeft = clientWidth - dialog.offsetWidth - MARGIN;
+  const maxTop = window.innerHeight - dialog.offsetHeight - MARGIN;
+  dialog.style.left = `${Math.max(MARGIN, Math.min(left, maxLeft))}px`;
+  dialog.style.top = `${Math.max(MARGIN, Math.min(bottom + MARGIN, maxTop))}px`;
 }
 
 function focusCursor(dialog: HTMLDialogElement): void {

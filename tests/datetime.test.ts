@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import {
   addDays,
+  addMinutes,
   formatClock,
   formatDate,
   formatDateTime,
   formatMonth,
+  isBefore,
   isDate,
   isLocalDateTime,
   minutesBetween,
@@ -124,6 +126,25 @@ describe('月を週に分ける', () => {
   test('西暦9999年12月も分けられる', () => {
     expect(daysOf('9999-12-31').at(-1)).toEqual([26, 27, 28, 29, 30, 31, null]);
   });
+});
+
+test.each([
+  ['10:00', 90, '11:30'],
+  ['09:30', 30, '10:00'],
+  ['13:15', 0, '13:15'],
+  ['10:00', -30, '09:30'],
+])('%sに%d分を足すと%s', (time, minutes, expected) => {
+  expect(addMinutes(time, minutes)).toBe(expected);
+});
+
+test.each([
+  ['2027-01-16', '12:29', true],
+  ['2027-01-16', '12:30', false],
+  ['2027-01-16', '12:31', false],
+  ['2027-01-15', '18:00', true],
+  ['2027-01-17', '10:00', false],
+])('%s %sは、1月16日12:30:00より前か', (date, time, expected) => {
+  expect(isBefore(date, time, '2027-01-16T12:30:00+09:00')).toBe(expected);
 });
 
 test.each([

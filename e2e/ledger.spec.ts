@@ -1,16 +1,11 @@
 import type { Page } from '@playwright/test';
 import { insertMaintenance } from '../tests/support/database.ts';
+import { stopTimers } from './support/clock.ts';
 import { expectTouchable } from './support/layout.ts';
 import { expect, test } from './support/test.ts';
 
 const DESKTOP = { width: 1440, height: 840 };
 const MOBILE = { width: 390, height: 844 };
-
-/** 画面のタイマーを止める。このあとは、page.clock.runFor で進めた分だけ動く。 */
-async function stopTimers(page: Page) {
-  await page.clock.install({ time: 0 });
-  await page.clock.pauseAt(1_000);
-}
 
 /** 画面に見えている文字を、項目ごとに1行で比べる。 */
 async function expectEntries(page: Page, listName: string, expected: string[]) {

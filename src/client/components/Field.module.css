@@ -1,0 +1,68 @@
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field > label {
+  color: var(--ink-sub);
+  font-size: var(--note);
+}
+
+.control {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--ink-sub);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  /* iPhoneでは、16pxより小さいと、入力するときに画面が拡大する */
+  font-size: 16px;
+  text-align: left;
+}
+
+/* 押すと一覧やカレンダーが開く欄。右端に「▼」を描く。境目をぼかして、縁のぎざつきを抑える */
+.control:is(select, button) {
+  padding-right: 28px;
+  background-image:
+    linear-gradient(45deg, transparent 43%, var(--ink-sub) 57%),
+    linear-gradient(-45deg, transparent 43%, var(--ink-sub) 57%);
+  background-position:
+    right 17px center,
+    right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  appearance: none;
+  cursor: pointer;
+}
+
+.control.invalid {
+  border-color: var(--accent);
+}
+
+.error {
+  color: var(--accent);
+  font-size: var(--note);
+}
+
+/* 横に3つ並べた欄。理由は、並びの下に全幅で出す */
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px var(--space);
+}
+
+.row > .field {
+  display: contents;
+}
+
+.row > .field > label {
+  grid-row: 1;
+}
+
+.row > .field > .control {
+  grid-row: 2;
+}
+
+.row > .field > .error {
+  grid-column: 1 / -1;
+}

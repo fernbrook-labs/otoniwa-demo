@@ -417,9 +417,9 @@ test.describe('日付の行の配置', () => {
       await page.setViewportSize({ width, height: 840 });
       await page.goto('/');
       await expect(page.getByText('予約 7 件')).toBeVisible();
-      // 日付の行と、7件の予約
+      // 日付の行、7件の予約、PCの台帳の空きマス
       const buttons = page.getByRole('main').getByRole('button');
-      await expect(buttons).toHaveCount((width === 1440 ? 5 : 4) + 7);
+      await expect(buttons).toHaveCount(width === 1440 ? 5 + 7 + 20 : 4 + 7);
       for (const one of await buttons.all()) await expectTouchable(one);
 
       const calendar = await openCalendar(page);

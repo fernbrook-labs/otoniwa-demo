@@ -21,10 +21,13 @@ export function Panel({ title, children }: PanelProps) {
   // 後始末は、部品がDOMから外れる前に動かす。useEffect では遅く、フォーカスが戻らない
   useLayoutEffect(() => {
     const dialog = ref.current;
+    if (!dialog) return;
     const openerId = openerIdOfPanel();
-    dialog?.showModal();
+    dialog.showModal();
     return () => {
-      dialog?.close();
+      // カレンダーが開いたままだと、その外にはフォーカスを移せない
+      for (const inner of dialog.querySelectorAll('dialog')) inner.close();
+      dialog.close();
       // 再読込や画面の回転でボタンが作り直されると、ブラウザは元の場所に戻せない。
       // キャンセルなどでボタンがなくなっていれば、画面の先頭に戻す
       const opener = openerId ? document.getElementById(openerId) : null;

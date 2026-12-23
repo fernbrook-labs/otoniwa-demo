@@ -23,7 +23,7 @@ export function LedgerScreen({ clock }: { clock: ServerClock }) {
     <>
       <h1 className="visually-hidden">予約台帳</h1>
       <DateBar date={date} today={today} onSelect={select}>
-        <AddReservationButton />
+        <AddReservationButton id="add-reservation" date={date} />
       </DateBar>
       <div className={styles.content}>
         {(!data || ledger.failed) && (
@@ -34,13 +34,13 @@ export function LedgerScreen({ clock }: { clock: ServerClock }) {
             onRetry={date ? ledger.reload : clock.synchronize}
           />
         )}
-        {data && <Ledger ledger={data} />}
+        {data && <Ledger ledger={data} now={clock.now} />}
       </div>
     </>
   );
 }
 
-function Ledger({ ledger }: { ledger: LedgerResponse }) {
+function Ledger({ ledger, now }: { ledger: LedgerResponse; now: string | null }) {
   const isWide = useIsWide();
   const entries = toEntries(ledger);
 
@@ -54,7 +54,7 @@ function Ledger({ ledger }: { ledger: LedgerResponse }) {
       </div>
       {isWide ? (
         <>
-          <Timetable entries={entries} />
+          <Timetable date={ledger.date} entries={entries} now={now} />
           <div className={styles.guide}>
             <p>空き枠を選んで予約を追加　／　予約を選んで詳細を表示</p>
             <p className={styles.hours}>
@@ -67,7 +67,7 @@ function Ledger({ ledger }: { ledger: LedgerResponse }) {
       ) : (
         <div className={styles.empty}>
           <p>この日の予約・整備はありません</p>
-          <AddReservationButton />
+          <AddReservationButton id="add-reservation-empty" date={ledger.date} />
         </div>
       )}
     </>

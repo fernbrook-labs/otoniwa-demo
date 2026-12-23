@@ -3,12 +3,13 @@ import type { ClockResponse } from '../shared/api.ts';
 import { toDateTime } from '../shared/datetime.ts';
 import { useApi } from './api.ts';
 
-const MINUTE = 60_000;
-const RETRY_DELAY = 5_000;
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+const RETRY_DELAY = 5 * SECOND;
 const SYNCHRONIZE_INTERVAL = 10 * MINUTE;
 
 export interface ServerClock {
-  /** サーバーの現在日時。分が変わるたびに更新する。取得できるまでは null */
+  /** サーバーの現在日時。分が変わったときと、その1秒後に更新する。取得できるまでは null */
   now: string | null;
   failed: boolean;
   loading: boolean;
@@ -38,7 +39,9 @@ export function useServerClock(): ServerClock {
     const update = () => {
       const time = Date.now() + offset;
       setNow(toDateTime(time));
-      timer = window.setTimeout(update, MINUTE - (time % MINUTE));
+      // 12:30の予約は12:30:00まで受け付けるので、過ぎたことが分かるように、1秒後にも更新する
+      const elapsed = time % MINUTE;
+      timer = window.setTimeout(update, (elapsed < SECOND ? SECOND : MINUTE) - elapsed);
     };
     update();
     return () => window.clearTimeout(timer);

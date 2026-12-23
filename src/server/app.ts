@@ -1,8 +1,15 @@
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import type { ClockResponse, LedgerResponse, ReservationDetailResponse } from '../shared/api.ts';
-import { isDate } from '../shared/datetime.ts';
+import type {
+  AvailabilityResponse,
+  ClockResponse,
+  LedgerResponse,
+  ReservationDetailResponse,
+} from '../shared/api.ts';
+import { type BookingConditions, checkBookingConditions } from '../shared/booking.ts';
+import { DATE_FORMAT_ERROR, isDate } from '../shared/datetime.ts';
 import { SCREENS } from '../shared/screens.ts';
+import { findAvailableRooms } from './availability.ts';
 import type { Clock } from './clock.ts';
 import type { Database } from './database.ts';
 import { ApiError, invalidInput } from './errors.ts';
@@ -25,6 +32,11 @@ export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance
 
   app.get('/api/clock', (): ClockResponse => ({ now: clock.now(), fixed: clock.fixed }));
   app.get('/api/ledger', (request): LedgerResponse => readLedger(db, readDate(request.query)));
+
+  app.get('/api/availability', (request): AvailabilityResponse => {
+    const conditions = readConditions(request.query, clock.now());
+    return { rooms: findAvailableRooms(db, conditions) };
+  });
 
   app.get<{ Params: { number: string } }>(
     '/api/reservations/:number',
@@ -71,8 +83,22 @@ function toApiError(error: FastifyError | ApiError): ApiError {
   return new ApiError('server_error', 'サーバーで問題が起きました。もう一度お試しください。');
 }
 
+/** 空室を探す条件。文字列でない値や、数にならない値は、検査で誤りになる。 */
+function readConditions(query: unknown, now: string): BookingConditions {
+  const { date, startTime, durationMinutes, people } = query as Record<string, unknown>;
+  const conditions = {
+    date: typeof date === 'string' ? date : '',
+    startTime: typeof startTime === 'string' ? startTime : '',
+    durationMinutes: Number(durationMinutes),
+    people: Number(people),
+  };
+  const errors = checkBookingConditions(conditions, now);
+  if (errors) throw invalidInput(errors);
+  return conditions;
+}
+
 function readDate(query: unknown): string {
   const { date } = query as { date?: unknown };
   if (typeof date === 'string' && isDate(date)) return date;
-  throw invalidInput({ date: '実在する日付を 2027-01-16 の形で指定してください。' });
+  throw invalidInput({ date: DATE_FORMAT_ERROR });
 }

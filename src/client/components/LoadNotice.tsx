@@ -27,7 +27,7 @@ export function LoadNotice({ failed, loading, stale = false, onRetry }: LoadNoti
             サーバーが動いているか、ネットワークにつながっているかを確かめてください。
           </>
         ) : (
-          <span className={styles.loading}>読み込み中です…</span>
+          <span className="loading">読み込み中です…</span>
         )}
       </p>
       {/* やり直している間も残して、フォーカスを失わないようにする */}

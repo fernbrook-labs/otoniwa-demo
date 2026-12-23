@@ -1,7 +1,7 @@
-import { type MouseEvent, type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { addDays, formatMonthDay, formatYear } from '../../shared/datetime.ts';
 import { useIsWide } from '../media.ts';
-import { Calendar } from './Calendar.tsx';
+import { Calendar, useCalendar } from './Calendar.tsx';
 import styles from './DateBar.module.css';
 
 interface DateBarProps {
@@ -17,13 +17,7 @@ interface DateBarProps {
 /** 表示する日付を選ぶ行。前日、翌日、日付の選択、「今日」を置く。 */
 export function DateBar({ date, today, onSelect, children }: DateBarProps) {
   const isWide = useIsWide();
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-
-  const openCalendar = (event: MouseEvent<HTMLElement>) => {
-    // Safari は、押したボタンにフォーカスを移さない。閉じたときに、ここへ戻るようにする
-    event.currentTarget.focus();
-    setIsCalendarOpen(true);
-  };
+  const calendar = useCalendar();
 
   return (
     <div className={styles.bar}>
@@ -38,7 +32,7 @@ export function DateBar({ date, today, onSelect, children }: DateBarProps) {
             ‹
           </button>
           <h2 className={styles.date}>
-            <button type="button" aria-haspopup="dialog" onClick={openCalendar}>
+            <button type="button" aria-haspopup="dialog" onClick={calendar.open}>
               <span>{formatYear(date)}</span>
               <span>{formatMonthDay(date)}</span>
             </button>
@@ -60,13 +54,13 @@ export function DateBar({ date, today, onSelect, children }: DateBarProps) {
               今日
             </button>
           )}
-          {isCalendarOpen && (
+          {calendar.isOpen && (
             <Calendar
               date={date}
               today={today}
               hasToday={!isWide}
               onSelect={onSelect}
-              onClose={() => setIsCalendarOpen(false)}
+              onClose={calendar.close}
             />
           )}
         </>

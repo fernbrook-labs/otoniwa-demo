@@ -73,6 +73,18 @@ export interface ReservationDetailResponse {
   events: ReservationEvent[];
 }
 
+/** 条件に合う空室。 */
+export interface AvailableRoom {
+  room: RoomId;
+  /** その条件で使うときの総額（円） */
+  price: number;
+}
+
+/** GET /api/availability?date=&startTime=&durationMinutes=&people= 空室は、料金、室名の順 */
+export interface AvailabilityResponse {
+  rooms: AvailableRoom[];
+}
+
 export type ErrorCode = 'bad_request' | 'not_found' | 'invalid_input' | 'server_error';
 
 export interface ErrorResponse {

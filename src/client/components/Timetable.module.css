@@ -80,14 +80,43 @@
   font-size: var(--note);
 }
 
+/* 予約と空きマスを、同じ場所に重ねる。入れ物は、下にある部品を押す邪魔をしない */
 .track {
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
+  grid-area: 1 / 2;
+  pointer-events: none;
+}
+
+.track > * {
+  grid-row: 1;
+  pointer-events: auto;
 }
 
 .slot {
-  grid-row: 1;
   container-type: inline-size;
+}
+
+.free {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.free:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (hover: hover) {
+  .free:hover {
+    background: var(--paper);
+  }
+
+  .free:hover::before {
+    color: var(--accent);
+    font-size: var(--text-title);
+    content: "＋";
+  }
 }
 
 /* 押せる範囲は時刻どおりの幅にし、見える面だけを内側に置く */

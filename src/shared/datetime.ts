@@ -8,6 +8,9 @@
 const JAPAN_OFFSET = 9 * 60 * 60 * 1000;
 export const WEEKDAYS = [...'日月火水木金土'];
 
+/** 日付の形が正しくないときの理由 */
+export const DATE_FORMAT_ERROR = '実在する日付を 2027-01-16 の形で指定してください。';
+
 /** ミリ秒で表した時刻を、日時にする。秒未満は切り捨てる。 */
 export function toDateTime(time: number): string {
   return `${new Date(time + JAPAN_OFFSET).toISOString().slice(0, 19)}+09:00`;
@@ -58,15 +61,24 @@ export function minutesBetween(startTime: string, endTime: string): number {
 /** 開始から、終了の前までの時刻を、決まった分数おきに並べる。 */
 export function timesFrom(startTime: string, endTime: string, minutes: number): string[] {
   const times: string[] = [];
-  for (let time = toMinutes(startTime); time < toMinutes(endTime); time += minutes) {
-    const [hour, minute] = [Math.floor(time / 60), time % 60];
-    times.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
-  }
+  for (let time = startTime; time < endTime; time = addMinutes(time, minutes)) times.push(time);
   return times;
+}
+
+/** 時刻を、決まった分数だけ動かす。同じ日の中で使う。 */
+export function addMinutes(time: string, minutes: number): string {
+  const total = toMinutes(time) + minutes;
+  const [hour, minute] = [Math.floor(total / 60), total % 60];
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
 function toMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+/** その日のその時刻が、日時より前か。ちょうど同じなら、前ではない。 */
+export function isBefore(date: string, time: string, dateTime: string): boolean {
+  return `${date}T${time}:00+09:00` < dateTime;
 }
 
 /** 「2027年1月16日（土）」 */
