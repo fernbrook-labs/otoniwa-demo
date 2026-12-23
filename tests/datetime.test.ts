@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { formatClock, isLocalDateTime, toDateTime } from '../src/shared/datetime.ts';
+import {
+  formatClock,
+  isDate,
+  isLocalDateTime,
+  minutesBetween,
+  toDateTime,
+} from '../src/shared/datetime.ts';
 
 describe('時刻を日本時間の日時にする', () => {
   test.each([
@@ -37,6 +43,27 @@ describe('実在する日時かを調べる', () => {
   ])('%s は正しくない', (text) => {
     expect(isLocalDateTime(text)).toBe(false);
   });
+});
+
+describe('実在する日付かを調べる', () => {
+  test.each(['2027-01-16', '2028-02-29', '2026-12-31'])('%s は正しい', (text) => {
+    expect(isDate(text)).toBe(true);
+  });
+
+  test.each(['2027-02-30', '2027-13-01', '2027-1-16', '2027-01-16T00:00:00', 'あした', ''])(
+    '%s は正しくない',
+    (text) => {
+      expect(isDate(text)).toBe(false);
+    },
+  );
+});
+
+test.each([
+  ['10:00', '11:30', 90],
+  ['12:30', '13:00', 30],
+  ['10:00', '18:00', 480],
+])('%s から %s までは%d分', (startTime, endTime, expected) => {
+  expect(minutesBetween(startTime, endTime)).toBe(expected);
 });
 
 describe('時計の表示にする', () => {

@@ -1,4 +1,42 @@
+import type { RoomId } from './rooms.ts';
+
 /** 画面とサーバーがやり取りするデータの形。 */
+
+export type ReservationStatus = 'reserved' | 'in_use' | 'settled' | 'cancelled';
+export type PaymentMethod = 'cash' | 'card';
+
+export interface Reservation {
+  /** 「R0001」の形の予約番号 */
+  number: string;
+  /** 更新のたびに増える。古い画面からの更新を見分けるために使う */
+  version: number;
+  status: ReservationStatus;
+  room: RoomId;
+  date: string;
+  startTime: string;
+  endTime: string;
+  groupName: string;
+  people: number;
+  memo: string;
+  /** 確定したときの料金（円） */
+  price: number;
+  createdAt: string;
+  checkedInAt: string | null;
+  settledAt: string | null;
+  paymentMethod: PaymentMethod | null;
+  cancelReason: string | null;
+}
+
+export interface Maintenance {
+  id: number;
+  version: number;
+  room: RoomId;
+  date: string;
+  startTime: string;
+  endTime: string;
+  reason: string;
+  createdAt: string;
+}
 
 /** GET /api/clock */
 export interface ClockResponse {
@@ -8,7 +46,18 @@ export interface ClockResponse {
   fixed: boolean;
 }
 
-export type ErrorCode = 'not_found';
+/** GET /api/ledger?date= 予約と整備は、どちらも開始時刻、室名の順 */
+export interface LedgerResponse {
+  date: string;
+  /** キャンセルを除く予約の数。整備は数えない */
+  reservationCount: number;
+  /** 利用中の予約がある室の数 */
+  roomsInUse: number;
+  reservations: Reservation[];
+  maintenances: Maintenance[];
+}
+
+export type ErrorCode = 'bad_request' | 'not_found' | 'invalid_input' | 'server_error';
 
 export interface ErrorResponse {
   code: ErrorCode;

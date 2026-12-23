@@ -1,16 +1,21 @@
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyInstance } from 'fastify';
-import type { ClockResponse, ErrorResponse } from '../shared/api.ts';
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import type { ClockResponse, LedgerResponse } from '../shared/api.ts';
+import { isDate } from '../shared/datetime.ts';
 import { SCREENS } from '../shared/screens.ts';
 import type { Clock } from './clock.ts';
+import type { Database } from './database.ts';
+import { ApiError, invalidInput } from './errors.ts';
+import { readLedger } from './ledger.ts';
 
 interface AppOptions {
   clock: Clock;
+  db: Database;
   /** ビルドした画面のフォルダー */
   clientDir: string;
 }
 
-export function createApp({ clock, clientDir }: AppOptions): FastifyInstance {
+export function createApp({ clock, db, clientDir }: AppOptions): FastifyInstance {
   const app = Fastify();
 
   app.addHook('onRequest', async (request, reply) => {
@@ -18,18 +23,25 @@ export function createApp({ clock, clientDir }: AppOptions): FastifyInstance {
   });
 
   app.get('/api/clock', (): ClockResponse => ({ now: clock.now(), fixed: clock.fixed }));
+  app.get('/api/ledger', (request): LedgerResponse => readLedger(db, readDate(request.query)));
+
+  // 決めた経路のほかは、静的ファイルの処理に渡さずに404にする
+  app.all('/api/*', (_request, reply) => reply.callNotFound());
 
   app.register(fastifyStatic, { root: clientDir, index: false });
   for (const { path } of SCREENS) {
     app.get(path, (_request, reply) => reply.sendFile('index.html'));
   }
 
-  // 静的ファイルの経路は /api/… へのGETも受けるので、見つからないときの応答はここで分ける
   app.setNotFoundHandler((request, reply) => {
-    reply.code(404);
-    if (!isApi(request.url)) return reply.type('text/plain; charset=utf-8').send('見つかりません');
-    const error: ErrorResponse = { code: 'not_found', message: '見つかりません' };
-    return reply.send(error);
+    if (isApi(request.url)) throw new ApiError('not_found', '見つかりません');
+    return reply.code(404).type('text/plain; charset=utf-8').send('見つかりません');
+  });
+
+  app.setErrorHandler<FastifyError>((error, request, reply) => {
+    if (!isApi(request.url)) return reply.send(error);
+    const { statusCode, body } = toApiError(error);
+    return reply.code(statusCode).send(body);
   });
 
   return app;
@@ -37,4 +49,20 @@ export function createApp({ clock, clientDir }: AppOptions): FastifyInstance {
 
 function isApi(url: string): boolean {
   return /^\/api(\/|\?|$)/.test(url);
+}
+
+/** 決めた形のエラーにそろえる。予想していないエラーの中身は、記録するだけで画面には出さない。 */
+function toApiError(error: FastifyError | ApiError): ApiError {
+  if (error instanceof ApiError) return error;
+  if (error.statusCode && error.statusCode < 500) {
+    return new ApiError('bad_request', '要求の形式が正しくありません。');
+  }
+  console.error(error);
+  return new ApiError('server_error', 'サーバーで問題が起きました。もう一度お試しください。');
+}
+
+function readDate(query: unknown): string {
+  const { date } = query as { date?: unknown };
+  if (typeof date === 'string' && isDate(date)) return date;
+  throw invalidInput({ date: '実在する日付を 2027-01-16 の形で指定してください。' });
 }

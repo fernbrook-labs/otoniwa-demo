@@ -21,6 +21,20 @@ export function isLocalDateTime(text: string): boolean {
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
 }
 
+/** 「2027-01-16」の形で、実在する日付か。 */
+export function isDate(text: string): boolean {
+  return isLocalDateTime(`${text}T00:00:00`);
+}
+
+/** 同じ日の2つの時刻の間の分数。 */
+export function minutesBetween(startTime: string, endTime: string): number {
+  return toMinutes(endTime) - toMinutes(startTime);
+}
+
+function toMinutes(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
 /** 「1月16日（土）」 */
 export function formatMonthDay(date: string): string {
   const weekday = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];

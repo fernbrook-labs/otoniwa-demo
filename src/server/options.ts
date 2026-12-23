@@ -1,38 +1,65 @@
-import { parseArgs } from 'node:util';
+import path from 'node:path';
+import { type ParseArgsOptionsConfig, parseArgs } from 'node:util';
 import { isLocalDateTime } from '../shared/datetime.ts';
+import { StartupError } from './errors.ts';
 
 export interface ServerOptions {
   port: number;
   host: string;
+  /** 予約データのファイル。絶対パス */
+  db: string;
+  /** 評価用のDBだけを開くか */
+  evaluation: boolean;
   /** 固定する日時。固定しないときは null */
   now: string | null;
 }
 
-/** サーバーを始められない理由。message をそのまま利用者に見せる。 */
-export class StartupError extends Error {}
+const DEFAULT_DATABASE = path.resolve(import.meta.dirname, '../../data/otoniwa.db');
 
-const USAGE = '例: npm start -- --port 8080 --now 2027-01-16T12:15:00';
+const SERVER_USAGE = `使えるのは --port、--host、--db、--now、--evaluation です。--evaluation のほかは、値が必要です。
+例: npm start -- --port 8080 --now 2027-01-16T12:15:00`;
 
-export function readOptions(args: string[]): ServerOptions {
-  const values = parse(args);
-  return { port: readPort(values.port), host: values.host, now: readNow(values.now) };
+export function readServerOptions(args: string[]): ServerOptions {
+  const values = parse(args, SERVER_USAGE, {
+    port: { type: 'string', default: '3000' },
+    host: { type: 'string', default: '0.0.0.0' },
+    db: { type: 'string', default: DEFAULT_DATABASE },
+    evaluation: { type: 'boolean', default: false },
+    now: { type: 'string' },
+  });
+  return {
+    port: readPort(values.port),
+    host: readHost(values.host),
+    db: readDatabasePath(values.db),
+    evaluation: values.evaluation,
+    now: readNow(values.now),
+  };
 }
 
-function parse(args: string[]) {
+const RESET_USAGE = `--db に、評価用のDBの場所を指定してください。
+例: npm run eval:reset -- --db data/another.db`;
+
+/**
+ * 評価用の初期化で使う引数。
+ *
+ * 通常用の場所に評価用のDBができると、あとで入れた本物の予約まで初期化で消せてしまう。
+ * そのため、場所は必ず指定させ、通常用の場所はファイルがなくても拒否する。
+ */
+export function readResetOptions(args: string[]): { db: string } {
+  const values = parse(args, RESET_USAGE, { db: { type: 'string' } });
+  if (values.db === undefined) throw new StartupError(`場所の指定がありません。${RESET_USAGE}`);
+  const db = readDatabasePath(values.db);
+  if (db === DEFAULT_DATABASE) {
+    throw new StartupError(`通常用の予約データの場所なので、評価用には使えません: ${db}`);
+  }
+  return { db };
+}
+
+function parse<T extends ParseArgsOptionsConfig>(args: string[], usage: string, options: T) {
   try {
-    const { values } = parseArgs({
-      args,
-      options: {
-        port: { type: 'string', default: '3000' },
-        host: { type: 'string', default: '0.0.0.0' },
-        now: { type: 'string' },
-      },
-    });
-    return values;
+    return parseArgs({ args, options }).values;
   } catch {
-    throw new StartupError(
-      `起動時の引数が正しくありません。使えるのは --port、--host、--now で、それぞれ値が必要です。\n${USAGE}`,
-    );
+    throw new StartupError(`起動時の引数が正しくありません。${usage}`);
   }
 }
 
@@ -44,6 +71,16 @@ function readPort(text: string): number {
     );
   }
   return port;
+}
+
+function readHost(text: string): string {
+  if (!text) throw new StartupError('--host には、受け付けるアドレスを指定してください。');
+  return text;
+}
+
+function readDatabasePath(text: string): string {
+  if (!text) throw new StartupError('--db には、ファイルの場所を指定してください。');
+  return path.resolve(text);
 }
 
 function readNow(text: string | undefined): string | null {

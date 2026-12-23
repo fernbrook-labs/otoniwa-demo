@@ -1,25 +1,37 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { fixedClock, systemClock } from '../src/server/clock.ts';
+import {
+  createTestDatabase,
+  makeTemporaryDir,
+  removeDir,
+  type TestDatabase,
+} from './support/database.ts';
 
 let clientDir: string;
+let database: TestDatabase;
 let app: FastifyInstance;
 
 beforeEach(() => {
-  clientDir = mkdtempSync(path.join(tmpdir(), 'otoniwa-'));
+  clientDir = makeTemporaryDir();
   writeFileSync(path.join(clientDir, 'index.html'), '<title>画面</title>');
   mkdirSync(path.join(clientDir, 'assets'));
   writeFileSync(path.join(clientDir, 'assets', 'main.js'), 'export {};');
-  app = createApp({ clock: fixedClock('2027-01-16T12:15:00+09:00'), clientDir });
+  database = createTestDatabase();
+  app = createApp({
+    clock: fixedClock('2027-01-16T12:15:00+09:00'),
+    db: database.db,
+    clientDir,
+  });
 });
 
 afterEach(async () => {
   await app.close();
-  rmSync(clientDir, { recursive: true });
+  database.remove();
+  removeDir(clientDir);
 });
 
 describe('現在日時のAPI', () => {
@@ -31,7 +43,7 @@ describe('現在日時のAPI', () => {
   });
 
   test('固定していなければ、実時刻を日本時間で返す', async () => {
-    const real = createApp({ clock: systemClock, clientDir });
+    const real = createApp({ clock: systemClock, db: database.db, clientDir });
     const before = Math.floor(Date.now() / 1000) * 1000;
     const { now, fixed } = (await real.inject('/api/clock')).json();
     expect(fixed).toBe(false);
@@ -71,6 +83,7 @@ describe('存在しない経路', () => {
     ['GET', '/api'],
     ['GET', '/api/unknown'],
     ['GET', '/api/unknown?x=1'],
+    ['GET', '/api//unknown'],
     ['POST', '/api/unknown'],
     ['POST', '/api/clock'],
   ] as const)('%s %s は、404のJSONを返す', async (method, url) => {
@@ -87,4 +100,18 @@ describe('存在しない経路', () => {
       expect(response.headers['content-type']).toContain('text/plain');
     },
   );
+});
+
+test('本文がJSONとして壊れていたら、要求の誤りとして拒否する', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/unknown',
+    headers: { 'content-type': 'application/json' },
+    payload: '{ "broken": ',
+  });
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({
+    code: 'bad_request',
+    message: '要求の形式が正しくありません。',
+  });
 });

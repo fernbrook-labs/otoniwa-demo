@@ -5,12 +5,14 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { createApp } from './app.ts';
 import { fixedClock, systemClock } from './clock.ts';
-import { readOptions, type ServerOptions, StartupError } from './options.ts';
+import { openDatabase } from './database.ts';
+import { StartupError } from './errors.ts';
+import { readServerOptions, type ServerOptions } from './options.ts';
 
 const clientDir = path.resolve(import.meta.dirname, '../../dist');
 
 async function start(): Promise<void> {
-  const options = readOptions(process.argv.slice(2));
+  const options = readServerOptions(process.argv.slice(2));
   // ビルドが途中で失敗すると空の dist が残るので、フォルダーではなくファイルを調べる
   if (!existsSync(path.join(clientDir, 'index.html'))) {
     throw new StartupError(
@@ -19,15 +21,24 @@ async function start(): Promise<void> {
   }
 
   const clock = options.now ? fixedClock(options.now) : systemClock;
-  const app = createApp({ clock, clientDir });
+  const db = openDatabase(options.db, {
+    purpose: options.evaluation ? 'evaluation' : 'normal',
+    create: !options.evaluation,
+  });
+  const app = createApp({ clock, db, clientDir });
   const port = await listen(app, options);
 
+  console.log(`予約データ: ${options.db}`);
   if (clock.fixed) console.log(`日時を固定しています: ${clock.now()}`);
   const [url, ...others] = hostNames(options.host).map((name) => `http://${name}:${port}/`);
   console.log(`音庭を起動しました: ${url}`);
   for (const other of others) console.log(`同じネットワークの端末から開くとき: ${other}`);
 
-  const stop = () => app.close().then(() => process.exit(0));
+  const stop = async () => {
+    await app.close();
+    db.close();
+    process.exit(0);
+  };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
 }
