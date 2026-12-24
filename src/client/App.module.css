@@ -1,0 +1,16 @@
+.main {
+  padding: calc(2 * var(--space)) var(--page-margin);
+  /* 最後の行が下部ナビに隠れないようにする */
+  padding-bottom: calc(var(--nav-height) + 2 * var(--space));
+}
+
+/* 開いたボタンがなくなったパネルから戻る先。操作する部品ではないので、枠は出さない */
+.main:focus {
+  outline: none;
+}
+
+@media (min-width: 1024px) {
+  .main {
+    padding-block: calc(4 * var(--space));
+  }
+}

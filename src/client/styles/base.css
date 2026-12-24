@@ -1,0 +1,86 @@
+@import "@fontsource-variable/noto-sans-jp/index.css";
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+html {
+  /* キーボードで移ったとき、下部ナビの裏に隠れないようにする */
+  scroll-padding-bottom: calc(var(--nav-height) + 2 * var(--space));
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text) / 1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+h1 {
+  font-size: var(--text-title);
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 「読み込み中」などの文。すぐに終わるときは出さず、画面を移るたびにちらつくのを避ける */
+.loading {
+  animation: appear 0s 0.3s both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+:focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 0;
+  }
+}

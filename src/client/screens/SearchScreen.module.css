@@ -1,0 +1,36 @@
+.title {
+  margin-bottom: 4px;
+  font-size: var(--text-title);
+  line-height: 44px;
+}
+
+/* 操作する部品ではないので、枠は出さない */
+.result:focus {
+  outline: none;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-block: calc(2 * var(--space)) var(--space);
+}
+
+.summary > p {
+  font-size: var(--text-large);
+  font-weight: 700;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: calc(2 * var(--space));
+  padding-block: calc(6 * var(--space));
+}
+
+@media (min-width: 1024px) {
+  .title {
+    margin-bottom: calc(2 * var(--space));
+  }
+}

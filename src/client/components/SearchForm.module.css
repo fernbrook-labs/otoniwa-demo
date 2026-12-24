@@ -1,0 +1,27 @@
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: calc(1.5 * var(--space)) var(--space);
+}
+
+.keyword {
+  grid-column: 1 / -1;
+}
+
+/* 欄の名前の分だけ下げて、入力の部品と高さをそろえる */
+.form > button {
+  min-height: 44px;
+  margin-top: calc(1.5 * var(--note) + 4px);
+}
+
+@media (min-width: 1024px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr) 210px 210px 140px auto;
+    gap: calc(2 * var(--space));
+  }
+
+  .keyword {
+    grid-column: auto;
+  }
+}

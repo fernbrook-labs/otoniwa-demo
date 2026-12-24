@@ -1,0 +1,85 @@
+/* 位置は、開くときに親要素に合わせる */
+.dialog {
+  position: fixed;
+  inset: auto;
+  max-width: none;
+  margin: 0;
+  padding: var(--space);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-large);
+  background: var(--sheet);
+  color: inherit;
+}
+
+.dialog::backdrop {
+  background: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-large);
+  font-weight: 700;
+}
+
+.header > button {
+  padding: 0;
+  font-size: 20px;
+}
+
+.days {
+  border-spacing: 0;
+  text-align: center;
+}
+
+.days th {
+  height: 32px;
+  color: var(--ink-sub);
+  font-size: var(--note);
+  font-weight: 400;
+}
+
+.days td {
+  padding: 0;
+}
+
+.days button {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.days button > span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+}
+
+.days button[aria-current] > span {
+  border-color: var(--ink-sub);
+  font-weight: 700;
+}
+
+.days button[aria-pressed="true"] > span {
+  background: var(--ink);
+  color: var(--sheet);
+  font-weight: 700;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space);
+  margin-top: var(--space);
+}
+
+.footer > button {
+  flex: 1;
+}

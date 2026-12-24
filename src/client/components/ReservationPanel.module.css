@@ -1,0 +1,66 @@
+.status {
+  display: inline-block;
+  padding-inline: 8px 12px;
+  border-left: 4px solid var(--status-line);
+  border-radius: var(--radius-small);
+  background: var(--status-background);
+  color: var(--status-ink);
+  font-size: var(--text);
+  font-weight: 700;
+}
+
+/* 入室にできない理由と、先に精算する予約を開くボタン */
+.guide {
+  margin-top: calc(3 * var(--space));
+  /* 長い英数字の団体名も、途中で折り返して全部見せる */
+  overflow-wrap: anywhere;
+  /* 最後の行に、1文字だけが残らないようにする */
+  text-wrap: pretty;
+}
+
+.guide > button {
+  margin-top: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space);
+  margin-top: calc(3 * var(--space));
+}
+
+.history {
+  margin-top: calc(3 * var(--space));
+}
+
+.history > h3 {
+  font-size: var(--text);
+}
+
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(2 * var(--space));
+  margin-top: var(--space);
+}
+
+/* 履歴に添える、変更前後の値や、キャンセルの理由 */
+.more {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px calc(2 * var(--space));
+  margin-top: 4px;
+  padding-left: calc(2 * var(--space));
+  border-left: 1px solid var(--line);
+  /* 長い英数字も、途中で折り返して全部見せる */
+  overflow-wrap: anywhere;
+}
+
+.more > dt {
+  color: var(--ink-sub);
+}
+
+.occurredAt {
+  color: var(--ink-sub);
+}

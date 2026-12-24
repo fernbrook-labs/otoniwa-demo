@@ -1,0 +1,20 @@
+.notice {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: calc(3 * var(--space));
+  padding: calc(2 * var(--space));
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.notice > p {
+  font-weight: 700;
+  /* 長い英数字の団体名が入ることがある */
+  overflow-wrap: anywhere;
+}
+
+/* なるべく、文の終わりで折り返す */
+.notice span {
+  display: inline-block;
+}

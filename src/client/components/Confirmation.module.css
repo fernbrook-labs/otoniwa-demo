@@ -1,0 +1,10 @@
+.lead {
+  margin-bottom: var(--space);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(2 * var(--space));
+  margin-top: calc(3 * var(--space));
+}

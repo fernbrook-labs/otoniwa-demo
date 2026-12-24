@@ -1,0 +1,10 @@
+/* 前の画面のボタンを続けて2回押したときに、2回目が、替わったあとの部品に当たるのを防ぐ */
+.guarded {
+  animation: enable 0s 0.5s both;
+}
+
+@keyframes enable {
+  from {
+    pointer-events: none;
+  }
+}

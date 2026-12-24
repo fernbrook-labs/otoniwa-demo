@@ -1,0 +1,37 @@
+/* 項目の名前と値を、線で区切って並べる。 */
+.details {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.details > dt,
+.details > dd {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  line-height: 24px;
+}
+
+.details > dt {
+  color: var(--ink-sub);
+  font-size: var(--note);
+}
+
+.details > dd {
+  padding-left: calc(2 * var(--space));
+  font-size: var(--text-large);
+  /* 長い英数字も、途中で折り返して全部見せる */
+  overflow-wrap: anywhere;
+}
+
+.unbroken {
+  display: inline-block;
+}
+
+.multiline {
+  white-space: pre-wrap;
+}
+
+/* 確認の画面の料金 */
+.price {
+  font-weight: 700;
+}

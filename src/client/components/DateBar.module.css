@@ -1,0 +1,114 @@
+.bar {
+  /* 「‹」と「›」の押せる範囲を、見える枠の外へ広げる幅 */
+  --spread: 14px;
+
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.button,
+.date > button {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+  /* iPhoneで続けて押したときに、画面が拡大するのを防ぐ */
+  touch-action: manipulation;
+}
+
+/* 見える枠は見本の大きさにし、押せる範囲は44px以上を保つ */
+.button {
+  position: relative;
+  flex: none;
+}
+
+.button::before {
+  position: absolute;
+  inset: 3px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  content: "";
+}
+
+/* 押せる範囲に付けると、左端の枠が画面の外に出る */
+.button:focus-visible {
+  outline: none;
+}
+
+.button:focus-visible::before {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+.previous,
+.next {
+  width: 44px;
+  font-size: 20px;
+}
+
+.previous {
+  margin-left: calc(-1 * var(--spread));
+  padding-left: var(--spread);
+}
+
+.previous::before {
+  left: var(--spread);
+}
+
+.next {
+  padding-right: var(--spread);
+}
+
+.next::before {
+  right: var(--spread);
+}
+
+/* 文字数が変わっても「›」が動かないように、幅を決めておく */
+.date {
+  flex: 0 1 11em;
+  font-size: var(--text-title);
+}
+
+.date > button {
+  width: 100%;
+  padding-inline: 4px;
+  line-height: 1.25;
+}
+
+/* 2段のときの文字にも、隣のボタンにも、できるだけ重ねない */
+.date > button:focus-visible {
+  outline-offset: 0;
+}
+
+.date > button > span {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* 閉じ括弧の右半分は空きなので、除いて見た目の中央にそろえる */
+.date > button > span:last-child {
+  margin-right: -0.5em;
+}
+
+.actions {
+  margin-left: auto;
+}
+
+@media (min-width: 1024px) {
+  .bar {
+    --spread: 4px;
+  }
+
+  .date {
+    flex-shrink: 0;
+  }
+
+  .today {
+    width: 68px;
+    margin-left: 14px;
+  }
+}

@@ -1,0 +1,10 @@
+/* 入力の欄を、縦に並べる。 */
+.fields {
+  display: grid;
+  gap: calc(2 * var(--space));
+}
+
+/* 部屋の候補のあとに続く欄 */
+fieldset + .fields {
+  margin-top: calc(3 * var(--space));
+}

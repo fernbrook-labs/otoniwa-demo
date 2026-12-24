@@ -1,0 +1,12 @@
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space);
+}
+
+/* 折り返しても、矢印の下に文字を回り込ませない */
+.after {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space);
+}

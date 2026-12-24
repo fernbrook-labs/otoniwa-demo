@@ -1,0 +1,34 @@
+/* 枠線だけのボタン。 */
+.outline {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 calc(2 * var(--space));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+  /* iPhoneで続けて押したときに、画面が拡大するのを防ぐ */
+  touch-action: manipulation;
+}
+
+/* いちばん大事な操作のボタン。 */
+.primary {
+  min-height: 48px;
+  padding: 0 calc(3 * var(--space));
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-large);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.outline:disabled,
+.outline[aria-disabled="true"],
+.primary[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}

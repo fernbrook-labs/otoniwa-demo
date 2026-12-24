@@ -1,0 +1,78 @@
+/* button.module.css のボタンの見た目を、リンクに合わせる */
+.csv {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.content {
+  display: grid;
+  gap: calc(3 * var(--space));
+  margin-top: var(--space);
+}
+
+/* 桁がそろうように、4つの値は同じ太さと大きさにする */
+.totals {
+  align-self: start;
+}
+
+.totals > dd {
+  font-weight: 700;
+  text-align: right;
+}
+
+/* カード計と合計の間の線 */
+.totals > :nth-child(5),
+.totals > :nth-child(6) {
+  border-bottom-color: var(--ink);
+}
+
+.totals > dt:last-of-type {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.settlements {
+  align-self: start;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.settlements th,
+.settlements td {
+  padding: 0 0 0 var(--space);
+  border-bottom: 1px solid var(--line);
+  line-height: 44px;
+  white-space: nowrap;
+}
+
+.settlements th {
+  color: var(--ink-sub);
+  font-size: var(--note);
+  font-weight: 400;
+}
+
+.settlements th:first-child,
+.settlements td:first-child {
+  padding-left: 0;
+}
+
+.settlements th:last-child,
+.settlements td:last-child {
+  text-align: right;
+}
+
+.empty {
+  padding-block: calc(4 * var(--space));
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .content {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: calc(8 * var(--space));
+    margin-top: calc(3 * var(--space));
+  }
+}

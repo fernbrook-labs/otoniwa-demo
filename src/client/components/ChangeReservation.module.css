@@ -1,0 +1,4 @@
+/* 「変更後の総額」を、1行に収める */
+.details {
+  grid-template-columns: 84px minmax(0, 1fr);
+}
